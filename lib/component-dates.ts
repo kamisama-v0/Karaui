@@ -51,6 +51,7 @@ const COMPONENT_DATES = {
   "motion/date-picker": { publishedAt: "2026-10-14", updatedAt: "2026-10-14" },
   "motion/stepper": { publishedAt: "2026-10-14", updatedAt: "2026-10-14" },
   "motion/chart": { publishedAt: "2026-10-14", updatedAt: "2026-10-14" },
+  "blocks/isometric-district": { publishedAt: "2026-12-12", updatedAt: "2026-12-12" },
   "blocks/inbox-app": { publishedAt: "2026-10-15", updatedAt: "2026-10-15" },
   "blocks/music-player": { publishedAt: "2026-10-15", updatedAt: "2026-10-15" },
   "blocks/file-manager": { publishedAt: "2026-10-15", updatedAt: "2026-10-15" },

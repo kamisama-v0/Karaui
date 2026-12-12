@@ -4,6 +4,31 @@ import type { ComponentType } from "react";
 // Every preview is a client component dragging the library + motion with it.
 // Lazy chunks keep a page's JS limited to the previews it actually renders.
 export const previews: Record<string, ComponentType> = {
+  "blocks/isometric-campus": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricCampusPreview),
+  ),
+  "blocks/isometric-district": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricDistrictPreview),
+  ),
+  "blocks/isometric-house": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricHousePreview),
+  ),
+  "blocks/isometric-hotel": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricHotelPreview),
+  ),
+  "blocks/isometric-factory": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricFactoryPreview),
+  ),
+  "blocks/isometric-tower": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricTowerPreview),
+  ),
+  "blocks/isometric-helipad": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricHelipadPreview),
+  ),
+  "blocks/isometric-building": dynamic(() =>
+    import("./blocks/isometric-district.preview").then((m) => m.IsometricOfficePreview),
+  ),
+
   "agents/chat-app": dynamic(() =>
     import("./agents/chat-app.preview").then(
       (m) => m.ChatAppPreview,
