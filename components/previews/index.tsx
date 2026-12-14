@@ -4,6 +4,21 @@ import type { ComponentType } from "react";
 // Every preview is a client component dragging the library + motion with it.
 // Lazy chunks keep a page's JS limited to the previews it actually renders.
 export const previews: Record<string, ComponentType> = {
+  "motion/install-a-block": dynamic(() =>
+    import("./motion/install-a-block.preview").then((m) => m.InstallABlockPreview),
+  ),
+  "motion/shared-card": dynamic(() =>
+    import("./motion/shared-card.preview").then((m) => m.SharedCardPreview),
+  ),
+  "motion/card-fan": dynamic(() =>
+    import("./motion/card-fan.preview").then((m) => m.CardFanPreview),
+  ),
+  "motion/radial-reveal": dynamic(() =>
+    import("./motion/radial-reveal.preview").then((m) => m.RadialRevealPreview),
+  ),
+  "motion/success-stamp": dynamic(() =>
+    import("./motion/success-stamp.preview").then((m) => m.SuccessStampPreview),
+  ),
   "blocks/isometric-campus": dynamic(() =>
     import("./blocks/isometric-district.preview").then((m) => m.IsometricCampusPreview),
   ),
@@ -411,6 +426,15 @@ export const previews: Record<string, ComponentType> = {
   ),
   "motion/button-magnetic": dynamic(() =>
     import("./motion/button-magnetic.preview").then((m) => m.ButtonMagneticPreview),
+  ),
+  "motion/scratch-card": dynamic(() =>
+    import("./motion/scratch-card.preview").then((m) => m.ScratchCardPreview),
+  ),
+  "motion/peel-note": dynamic(() =>
+    import("./motion/peel-note.preview").then((m) => m.PeelNotePreview),
+  ),
+  "motion/trace-button": dynamic(() =>
+    import("./motion/trace-button.preview").then((m) => m.TraceButtonPreview),
   ),
   "motion/expanding-arrow-button": dynamic(() =>
     import("./motion/expanding-arrow-button.preview").then(

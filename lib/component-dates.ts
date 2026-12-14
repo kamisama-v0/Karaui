@@ -5,8 +5,12 @@
  * maintenance should not refresh every component's public update date.
  */
 const COMPONENT_DATES = {
+  "motion/motion-kit": { publishedAt: "2026-12-14", updatedAt: "2026-12-14" },
   "motion/tilt-card": { publishedAt: "2026-05-17", updatedAt: "2026-06-22" },
   "motion/button": { publishedAt: "2026-05-17", updatedAt: "2026-07-13" },
+  "motion/scratch-card": { publishedAt: "2026-12-14", updatedAt: "2026-12-14" },
+  "motion/peel-note": { publishedAt: "2026-12-14", updatedAt: "2026-12-14" },
+  "motion/trace-button": { publishedAt: "2026-12-14", updatedAt: "2026-12-14" },
   "motion/expanding-arrow-button": {
     publishedAt: "2026-07-16",
     updatedAt: "2026-07-16",
