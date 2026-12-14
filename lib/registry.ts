@@ -169,7 +169,7 @@ export const registry: CategoryEntry[] = [
       {
         slug: "scratch-card",
         name: "Scratch Card",
-        description: "Scratch off a foil layer with mouse or touch to uncover content, or use the keyboard-accessible reveal button. Reset to start over.",
+        description: "Scratch off the foil with mouse or touch. Only the areas you scratch are uncovered. Use Reveal all to remove the rest, or reset the card.",
         file: "components/motion/scratch-card.tsx",
         badge: "new",
         launchedAt: "2026-12-14",
