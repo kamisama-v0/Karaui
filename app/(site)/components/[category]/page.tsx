@@ -8,6 +8,7 @@ import {
   registry,
   type CategoryEntry,
 } from "@/lib/registry";
+import { getCatalogGroups } from "@/lib/catalog-groups";
 import { BlockViewer } from "@/components/app/docs/block-viewer";
 import { ComponentCard } from "@/components/app/docs/component-card";
 import { NewBadge } from "@/components/app/docs/new-badge";
@@ -204,9 +205,7 @@ export default async function CategoryPage({
   const newComponents = cat.components.filter((comp) =>
     isComponentNew(comp, now),
   );
-  const components = cat.components.filter(
-    (comp) => !isComponentNew(comp, now),
-  );
+  const catalogGroups = getCatalogGroups(cat);
   // Every agent component must appear on the page: anything not listed in a
   // group lands in a trailing "More" group instead of silently disappearing.
   const ungroupedAgents = cat.components.filter(
@@ -268,7 +267,10 @@ export default async function CategoryPage({
       </p>
 
       {cat.slug === "blocks" ? (
-        <BlocksGallery cat={cat} newSlugs={new Set(newComponents.map((c) => c.slug))} />
+        <BlocksGallery
+          cat={cat}
+          newSlugs={new Set(newComponents.map((c) => c.slug))}
+        />
       ) : agentGroups.length ? (
         <>
           <nav
@@ -316,48 +318,57 @@ export default async function CategoryPage({
         </>
       ) : (
         <>
-          {newComponents.length ? (
-            <section className="mt-10">
-              <h2 className="font-display text-xs font-medium uppercase text-muted-foreground">
-                New
-              </h2>
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {newComponents.map((comp) => (
-                  <ComponentCard
-                    key={comp.slug}
-                    categorySlug={cat.slug}
-                    slug={comp.slug}
-                    name={comp.name}
-                    description={comp.description}
-                    badge={comp.badge}
-                    launchedAt={comp.launchedAt}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          <section className="mt-10">
-            <h2 className="font-display text-xs font-medium uppercase text-muted-foreground">
-              {content.allLabel}
-            </h2>
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {components.map((comp) => (
-                <ComponentCard
-                  key={comp.slug}
-                  categorySlug={cat.slug}
-                  slug={comp.slug}
-                  name={comp.name}
-                  description={comp.description}
-                  badge={comp.badge}
-                  launchedAt={comp.launchedAt}
-                />
-              ))}
-            </div>
-          </section>
+          <GroupLinks name="Component groups" groups={catalogGroups} />
+          <div className="mt-12 space-y-12">
+            {catalogGroups.map((group) => (
+              <section key={group.id} id={group.id} className="scroll-mt-24">
+                <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                  {group.title}
+                </h2>
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {group.components.map((comp) => (
+                    <ComponentCard
+                      key={comp.slug}
+                      categorySlug={cat.slug}
+                      slug={comp.slug}
+                      name={comp.name}
+                      description={comp.description}
+                      badge={comp.badge}
+                      launchedAt={comp.launchedAt}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+function GroupLinks({
+  name,
+  groups,
+}: {
+  name: string;
+  groups: { id: string; title: string }[];
+}) {
+  return (
+    <nav
+      aria-label={name}
+      className="mt-8 flex flex-wrap gap-x-4 gap-y-2 border-y border-border py-4"
+    >
+      {groups.map(({ id, title }) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+        >
+          {title}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -386,89 +397,102 @@ function BlocksGallery({
   cat: CategoryEntry;
   newSlugs: Set<string>;
 }) {
-  const ordered = [
-    ...cat.components.filter((comp) => newSlugs.has(comp.slug)),
-    ...cat.components.filter((comp) => !newSlugs.has(comp.slug)),
-  ];
-  const items: GalleryItem[] = ordered.flatMap((comp) => {
-    const page = `/components/${cat.slug}/${comp.slug}`;
-    if (comp.examples?.length) {
-      return comp.examples.map((example) => ({
-        id: `${comp.slug}-${example.slug}`,
-        name: `${comp.name} · ${example.name}`,
-        href: `${page}#${example.slug}`,
-        codeHref: `${page}#${example.slug}-code`,
-        description: example.description ?? comp.description,
-        previewKey: example.previewKey,
-        installSlug: installSlugFor(comp, example),
-        isNew: example.badge === "new" || newSlugs.has(comp.slug),
-        launchedAt: example.launchedAt ?? comp.launchedAt,
-        width: comp.previewWidth,
-      }));
-    }
-    return [
-      {
-        id: comp.slug,
-        name: comp.name,
-        href: page,
-        codeHref: `${page}#code`,
-        description: comp.description,
-        previewKey: `${cat.slug}/${comp.slug}`,
-        installSlug: installSlugFor(comp),
-        isNew: newSlugs.has(comp.slug),
-        launchedAt: comp.launchedAt,
-        width: comp.previewWidth,
-      },
-    ];
-  });
+  const groups = getCatalogGroups(cat);
+  function galleryItems(
+    components: CategoryEntry["components"],
+  ): GalleryItem[] {
+    return components.flatMap((comp) => {
+      const page = `/components/${cat.slug}/${comp.slug}`;
+      if (comp.examples?.length) {
+        return comp.examples.map((example) => ({
+          id: `${comp.slug}-${example.slug}`,
+          name: `${comp.name} · ${example.name}`,
+          href: `${page}#${example.slug}`,
+          codeHref: `${page}#${example.slug}-code`,
+          description: example.description ?? comp.description,
+          previewKey: example.previewKey,
+          installSlug: installSlugFor(comp, example),
+          isNew: example.badge === "new" || newSlugs.has(comp.slug),
+          launchedAt: example.launchedAt ?? comp.launchedAt,
+          width: comp.previewWidth,
+        }));
+      }
+      return [
+        {
+          id: comp.slug,
+          name: comp.name,
+          href: page,
+          codeHref: `${page}#code`,
+          description: comp.description,
+          previewKey: `${cat.slug}/${comp.slug}`,
+          installSlug: installSlugFor(comp),
+          isNew: newSlugs.has(comp.slug),
+          launchedAt: comp.launchedAt,
+          width: comp.previewWidth,
+        },
+      ];
+    });
+  }
 
   return (
-    <div className="mt-12 flex flex-col">
-      {items
-        .filter((item) => previews[item.previewKey])
-        .map((item, index) => (
-          <section
-            key={item.id}
-            id={item.id}
-            aria-labelledby={`${item.id}-title`}
-            className={cn(
-              "scroll-mt-24",
-              VIEWER_MAX_WIDTH[item.width ?? "default"],
-              index > 0 && "mt-10 border-t border-border pt-10",
-            )}
-          >
-            <div className="mb-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2
-                  id={`${item.id}-title`}
-                  className="text-xl font-semibold tracking-tight text-foreground"
+    <>
+      <GroupLinks name="Block groups" groups={groups} />
+      <div className="mt-12 space-y-14">
+        {groups.map((group) => (
+          <section key={group.id} id={group.id} className="scroll-mt-24">
+            <h2 className="mb-6 border-b border-border pb-3 text-xl font-semibold tracking-tight text-foreground">
+              {group.title}
+            </h2>
+            {galleryItems(group.components)
+              .filter((item) => previews[item.previewKey])
+              .map((item, index) => (
+                <section
+                  key={item.id}
+                  id={item.id}
+                  aria-labelledby={`${item.id}-title`}
+                  className={cn(
+                    "scroll-mt-24",
+                    VIEWER_MAX_WIDTH[item.width ?? "default"],
+                    index > 0 && "mt-10 border-t border-border pt-10",
+                  )}
                 >
-                  {item.name}
-                </h2>
-                {item.isNew ? <NewBadge launchedAt={item.launchedAt} /> : null}
-                <Link
-                  href={item.href}
-                  className="ml-auto inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  View details
-                  <span className="sr-only"> for {item.name}</span>
-                  <ArrowRight aria-hidden="true" className="size-3.5" />
-                </Link>
-              </div>
-              <p className="mt-1.5 line-clamp-2 max-w-[70ch] text-sm leading-6 text-muted-foreground">
-                {item.description}
-              </p>
-            </div>
-            <BlockViewer
-              previewKey={item.previewKey}
-              name={item.name}
-              kind="block"
-              width={item.width}
-              installSlug={item.installSlug}
-              codeHref={item.codeHref}
-            />
+                  <div className="mb-5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h3
+                        id={`${item.id}-title`}
+                        className="text-xl font-semibold tracking-tight text-foreground"
+                      >
+                        {item.name}
+                      </h3>
+                      {item.isNew ? (
+                        <NewBadge launchedAt={item.launchedAt} />
+                      ) : null}
+                      <Link
+                        href={item.href}
+                        className="ml-auto inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        View details
+                        <span className="sr-only"> for {item.name}</span>
+                        <ArrowRight aria-hidden="true" className="size-3.5" />
+                      </Link>
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 max-w-[70ch] text-sm leading-6 text-muted-foreground">
+                      {item.description}
+                    </p>
+                  </div>
+                  <BlockViewer
+                    previewKey={item.previewKey}
+                    name={item.name}
+                    kind="block"
+                    width={item.width}
+                    installSlug={item.installSlug}
+                    codeHref={item.codeHref}
+                  />
+                </section>
+              ))}
           </section>
         ))}
-    </div>
+      </div>
+    </>
   );
 }

@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { getCatalogGroups } from "@/lib/catalog-groups";
 import { registry } from "@/lib/registry";
 import { NewBadge } from "@/components/app/docs/new-badge";
 import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { cn } from "@/lib/utils";
 
-const INTRO = [
-  { slug: "home", name: "Home", href: "/components/motion" },
-];
+const INTRO = [{ slug: "home", name: "Home", href: "/components/motion" }];
 
 const PATTERNS = [
-  { slug: "motion-patterns", name: "Motion Guides", href: "/docs/motion-patterns" },
+  {
+    slug: "motion-patterns",
+    name: "Motion Guides",
+    href: "/docs/motion-patterns",
+  },
   { slug: "ai-agents", name: "Agent Guide", href: "/docs/ai-agents" },
   { slug: "openui", name: "OpenUI", href: "/docs/openui" },
   { slug: "mobile", name: "Mobile & responsive", href: "/docs/mobile" },
@@ -53,7 +56,10 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <p className="mb-2 block px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Intro
         </p>
-        <SharedLayoutBg inset={0} pillClassName="rounded-lg bg-foreground/[0.05]">
+        <SharedLayoutBg
+          inset={0}
+          pillClassName="rounded-lg bg-foreground/[0.05]"
+        >
           {INTRO.map((item) => (
             <Link
               key={item.slug}
@@ -70,7 +76,10 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <p className="mb-2 block px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Guides
         </p>
-        <SharedLayoutBg inset={0} pillClassName="rounded-lg bg-foreground/[0.05]">
+        <SharedLayoutBg
+          inset={0}
+          pillClassName="rounded-lg bg-foreground/[0.05]"
+        >
           {PATTERNS.map((item) => (
             <Link
               key={item.slug}
@@ -83,40 +92,70 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </SharedLayoutBg>
       </div>
-      {SIDEBAR_CATEGORIES.map((cat) => (
-        <div key={cat.slug}>
-          <Link
-            href={`/components/${cat.slug}`}
-            onClick={onNavigate}
-            className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {cat.name}
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground/[0.06] px-1 text-[10px] font-medium tabular-nums text-muted-foreground">
-              {cat.components.length}
-            </span>
-          </Link>
-          <SharedLayoutBg inset={0} pillClassName="rounded-lg bg-foreground/[0.05]">
-            {moveFirstItemsToBottom(cat.components, 3).map((comp) => {
-              const href = `/components/${cat.slug}/${comp.slug}`;
-              return (
-                <Link
-                  key={comp.slug}
-                  href={href}
-                  onClick={onNavigate}
-                  className={linkClass(pathname === href)}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate">{comp.name}</span>
-                    {comp.badge === "new" ? (
-                      <NewBadge launchedAt={comp.launchedAt} />
-                    ) : null}
-                  </span>
-                </Link>
-              );
-            })}
-          </SharedLayoutBg>
-        </div>
-      ))}
+      {SIDEBAR_CATEGORIES.map((cat) => {
+        const groups = getCatalogGroups(cat);
+        const renderLinks = (items: typeof cat.components) =>
+          items.map((comp) => {
+            const href = `/components/${cat.slug}/${comp.slug}`;
+            return (
+              <Link
+                key={comp.slug}
+                href={href}
+                onClick={onNavigate}
+                className={linkClass(pathname === href)}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate">{comp.name}</span>
+                  {comp.badge === "new" ? (
+                    <NewBadge launchedAt={comp.launchedAt} />
+                  ) : null}
+                </span>
+              </Link>
+            );
+          });
+        return (
+          <div key={cat.slug}>
+            <Link
+              href={`/components/${cat.slug}`}
+              onClick={onNavigate}
+              className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {cat.name}
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground/[0.06] px-1 text-[10px] font-medium tabular-nums text-muted-foreground">
+                {cat.components.length}
+              </span>
+            </Link>
+            {groups.length ? (
+              <div className="space-y-4">
+                {groups.map((group) => (
+                  <div key={group.id}>
+                    <Link
+                      href={`/components/${cat.slug}#${group.id}`}
+                      onClick={onNavigate}
+                      className="mb-1 block rounded-md px-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      {group.title}
+                    </Link>
+                    <SharedLayoutBg
+                      inset={0}
+                      pillClassName="rounded-lg bg-foreground/[0.05]"
+                    >
+                      {renderLinks(group.components)}
+                    </SharedLayoutBg>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <SharedLayoutBg
+                inset={0}
+                pillClassName="rounded-lg bg-foreground/[0.05]"
+              >
+                {renderLinks(moveFirstItemsToBottom(cat.components, 3))}
+              </SharedLayoutBg>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }
