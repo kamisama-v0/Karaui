@@ -225,7 +225,11 @@ export function FileManager({
   className,
 }: FileManagerProps) {
   const reduce = useReducedMotion();
+  // Dropped files live on this copy. `useState(root)` only takes the first
+  // tree, so a later `root` from the caller has to replace it. Same-reference
+  // rerenders keep the copy, which is how the preview holds uploads.
   const [tree, setTree] = useState(root);
+  const [prevRoot, setPrevRoot] = useState(root);
   const [path, setPathState] = useControllable(pathProp, defaultPath, onPathChange);
   const [view, setView] = useControllable(viewProp, defaultView, onViewChange);
   const [selection, setSelection] = useControllable(
@@ -240,9 +244,17 @@ export function FileManager({
   const anchor = useRef<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
+  if (root !== prevRoot) {
+    setPrevRoot(root);
+    setTree(root);
+  }
+
+  // findFolder stops at the last folder that still exists, so a stale path
+  // from the previous tree still renders a valid open folder.
   const trail = findFolder(tree, path);
   const folder = trail[trail.length - 1];
   const folderKey = trail.map((n) => n.id).join("/");
+  const openPath = trail.slice(1).map((node) => node.id);
 
   const dateFormat = useMemo(
     () =>
@@ -271,18 +283,19 @@ export function FileManager({
     return list;
   }, [folder, sort, locale]);
 
-  const selected = new Set(selection);
+  const selectedIds = selection.filter((id) => items.some((item) => item.id === id));
+  const selected = new Set(selectedIds);
 
   const navigate = (next: string[]) => {
-    setDir(next.length >= path.length ? 1 : -1);
+    setDir(next.length >= openPath.length ? 1 : -1);
     setPathState(next);
     setSelection([]);
     anchor.current = null;
   };
 
   const open = (item: FileNode) => {
-    if (item.kind === "folder") navigate([...trail.slice(1).map((n) => n.id), item.id]);
-    else onOpenFile?.(item, path);
+    if (item.kind === "folder") navigate([...openPath, item.id]);
+    else onOpenFile?.(item, openPath);
   };
 
   const select = (item: FileNode, event: MouseEvent | KeyboardEvent) => {
@@ -291,14 +304,16 @@ export function FileManager({
       const a = ids.indexOf(anchor.current);
       const b = ids.indexOf(item.id);
       const range = ids.slice(Math.min(a, b), Math.max(a, b) + 1);
-      const base = event.metaKey || event.ctrlKey ? selection : [];
+      const base = event.metaKey || event.ctrlKey ? selectedIds : [];
       setSelection(Array.from(new Set([...base, ...range])));
       return;
     }
     anchor.current = item.id;
     if (event.metaKey || event.ctrlKey) {
       setSelection(
-        selected.has(item.id) ? selection.filter((id) => id !== item.id) : [...selection, item.id],
+        selected.has(item.id)
+          ? selectedIds.filter((id) => id !== item.id)
+          : [...selectedIds, item.id],
       );
     } else setSelection([item.id]);
   };
@@ -308,8 +323,8 @@ export function FileManager({
       event.preventDefault();
       setSelection(items.map((i) => i.id));
     } else if (event.key === "Escape") setSelection([]);
-    else if (event.key === "Backspace" && event.altKey && path.length > 0) {
-      navigate(path.slice(0, -1));
+    else if (event.key === "Backspace" && event.altKey && openPath.length > 0) {
+      navigate(openPath.slice(0, -1));
     }
   };
 
@@ -563,8 +578,8 @@ export function FileManager({
       {/* Footer */}
       <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
         <span aria-live="polite" className="shrink-0 tabular-nums">
-          {selection.length > 0
-            ? `${selection.length} of ${items.length} selected`
+          {selectedIds.length > 0
+            ? `${selectedIds.length} of ${items.length} selected`
             : `${items.length} ${items.length === 1 ? "item" : "items"}`}
         </span>
         {storage ? (
