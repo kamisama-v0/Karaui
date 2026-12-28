@@ -49,11 +49,16 @@ export function BloomMenu({
   const reduce = useReducedMotion();
   const layoutId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        restoreFocusRef.current = true;
+        setOpen(false);
+      }
     };
     const onPointer = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node))
@@ -65,6 +70,41 @@ export function BloomMenu({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPointer);
     };
+  }, [open]);
+
+  // The trigger unmounts while the menu is open and remounts as the panel
+  // exits, so Escape has to wait until that button can take focus again.
+  useEffect(() => {
+    if (open || !restoreFocusRef.current) return;
+
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      // Shared-layout remounts do not always attach the motion ref, so fall
+      // back to this menu's own trigger rather than scanning the document.
+      const trigger =
+        triggerRef.current ??
+        ref.current?.querySelector<HTMLButtonElement>(
+          'button[aria-haspopup="menu"]',
+        ) ??
+        null;
+      const ready =
+        !!trigger?.isConnected &&
+        trigger.getAttribute("aria-expanded") === "false" &&
+        !trigger.closest("[inert]") &&
+        !trigger.hasAttribute("disabled");
+      if (ready) {
+        trigger.focus({ preventScroll: true });
+        if (document.activeElement === trigger) {
+          restoreFocusRef.current = false;
+          return;
+        }
+      }
+      if (tries++ < 60) frame = requestAnimationFrame(attempt);
+      else restoreFocusRef.current = false;
+    };
+    frame = requestAnimationFrame(attempt);
+    return () => cancelAnimationFrame(frame);
   }, [open]);
 
   const morph = reduce ? { duration: 0.15 } : SPRING_FOLDER;
@@ -188,6 +228,7 @@ export function BloomMenu({
           ) : (
             <motion.button
               key="trigger"
+              ref={triggerRef}
               type="button"
               layoutId={layoutId}
               transition={morph}
