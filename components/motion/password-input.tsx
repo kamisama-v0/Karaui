@@ -106,6 +106,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       autoComplete,
       placeholder = "Enter a password",
       className,
+      id: idProp,
+      error,
+      "aria-describedby": ariaDescribedBy,
       ...rest
     },
     ref,
@@ -113,6 +116,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     const reduce = useReducedMotion();
     const baseId = useId();
     const statusId = `${baseId}-status`;
+    const inputId = idProp ?? `${baseId}-input`;
 
     const controlled = valueProp !== undefined;
     const [internal, setInternal] = useState(defaultValue ?? "");
@@ -146,12 +150,25 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     };
 
     const showMeter = strengthMeter && value.length > 0;
+    const errorMessage = typeof error === "string" ? error : null;
+    // Input writes aria-describedby before {...rest}, so this field must name
+    // the error id itself or a meter-only (or empty) value would drop it.
+    const describedBy =
+      [
+        ariaDescribedBy,
+        errorMessage ? `${inputId}-error` : null,
+        showMeter || capsLock ? statusId : null,
+      ]
+        .filter((id): id is string => Boolean(id))
+        .join(" ") || undefined;
 
     return (
       <div className={cn("flex w-full flex-col gap-2", className)}>
         <Input
           {...rest}
           ref={ref}
+          id={inputId}
+          error={error}
           type={revealed ? "text" : "password"}
           value={value}
           disabled={disabled}
@@ -160,7 +177,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             autoComplete ?? (strengthMeter ? "new-password" : "current-password")
           }
           spellCheck={false}
-          aria-describedby={showMeter || capsLock ? statusId : undefined}
+          aria-describedby={describedBy}
           leftIcon={icon === undefined ? <Lock /> : icon}
           onChange={(next) => {
             if (!controlled) setInternal(next);
