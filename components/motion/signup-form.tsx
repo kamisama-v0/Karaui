@@ -80,6 +80,16 @@ const EMPTY_VALUES: SignUpValues = {
   terms: false,
 };
 
+function sameSignUpValues(a: SignUpValues, b: SignUpValues) {
+  return (
+    a.name === b.name &&
+    a.email === b.email &&
+    a.password === b.password &&
+    a.confirmPassword === b.confirmPassword &&
+    a.terms === b.terms
+  );
+}
+
 // Deliberately permissive. Full RFC 5322 matching is impractical in a regex and
 // rejects addresses that deliver fine; the only real check is sending mail.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -145,6 +155,20 @@ export function SignUpForm({
   const [internalStatus, setInternalStatus] = useState<SignUpStatus>("idle");
   const status = statusProp ?? internalStatus;
 
+  // Controlled parents own `values`, so success/error cannot reset only inside
+  // the uncontrolled branch of setValue. Compare fields rather than object
+  // identity: a new object with the same contents is not a user edit.
+  const [previousValues, setPreviousValues] = useState(values);
+  if (!sameSignUpValues(previousValues, values)) {
+    setPreviousValues(values);
+    if (
+      statusProp === undefined &&
+      (internalStatus === "success" || internalStatus === "error")
+    ) {
+      setInternalStatus("idle");
+    }
+  }
+
   const [revealPassword, setRevealPassword] = useState(false);
 
   // "Reward early, punish late": errors are computed on every change, but a
@@ -165,15 +189,10 @@ export function SignUpForm({
       const nextValues = { ...values, [key]: next };
       if (!controlled) {
         setInternalValues(nextValues);
-        if (statusProp === undefined) {
-          setInternalStatus((current) =>
-            current === "success" || current === "error" ? "idle" : current,
-          );
-        }
       }
       onValuesChange?.(nextValues);
     },
-    [controlled, onValuesChange, statusProp, values],
+    [controlled, onValuesChange, values],
   );
 
   const touch = useCallback((key: keyof SignUpValues) => {
