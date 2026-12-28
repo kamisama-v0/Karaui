@@ -5,14 +5,7 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import {
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -29,28 +22,63 @@ const FOCUSABLE_SELECTOR = [
 function getFocusable(root: HTMLElement | null) {
   if (!root) return [];
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) =>
-      el.tabIndex >= 0 &&
-      !el.closest("[inert]") &&
-      el.getClientRects().length > 0,
+    (el) => {
+      if (
+        el.tabIndex < 0 ||
+        el.matches(":disabled") ||
+        el.closest("[inert]") ||
+        el.getClientRects().length === 0
+      ) return false;
+      const { visibility } = getComputedStyle(el);
+      return visibility !== "hidden" && visibility !== "collapse";
+    },
   );
 }
 
 function getCurrentFocusable(panel: HTMLElement | null, viewId: string | null) {
   if (!panel) return [];
-  if (viewId) {
-    const view = panel.querySelector<HTMLElement>(
-      `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
-    );
-    if (view) return getFocusable(view);
-  }
-  return getFocusable(panel);
+  const view = viewId
+    ? panel.querySelector<HTMLElement>(
+        `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
+      )
+    : null;
+  const focusable = new Set<HTMLElement>();
+  const collect = (root: HTMLElement) => {
+    for (const el of getFocusable(root)) {
+      if (focusable.has(el)) continue;
+      focusable.add(el);
+      if (
+        el.getAttribute("aria-expanded") !== "true" ||
+        !el.hasAttribute("aria-haspopup")
+      ) continue;
+      const ids = el.getAttribute("aria-controls")?.split(/\s+/) ?? [];
+      for (const id of ids) {
+        const content = document.getElementById(id);
+        if (content && !panel.contains(content)) collect(content);
+      }
+    }
+  };
+  collect(view ?? panel);
+  return Array.from(focusable);
 }
 
-function focusPanel(panel: HTMLElement | null, viewId: string | null) {
+function focusPanel(
+  panel: HTMLElement | null,
+  viewId: string | null,
+  from: Element | null = null,
+  direction: 1 | -1 = 1,
+) {
   if (!panel) return;
   const focusable = getCurrentFocusable(panel, viewId);
-  (focusable[0] ?? panel).focus({ preventScroll: true });
+  const count = focusable.length;
+  const index = from instanceof HTMLElement ? focusable.indexOf(from) : -1;
+  const start = index < 0 ? (direction === 1 ? 0 : count - 1) : index + direction;
+  for (let offset = 0; offset < count; offset++) {
+    const candidate = focusable[(start + offset * direction + count) % count];
+    candidate.focus({ preventScroll: from === null });
+    if (document.activeElement === candidate) return;
+  }
+  panel.focus({ preventScroll: from === null });
 }
 
 export interface MorphingModalProps {
@@ -60,7 +88,7 @@ export interface MorphingModalProps {
   children: ReactNode;
   /** "bottom" anchors to the viewport bottom (mobile-like). "center" centers vertically. */
   placement?: "bottom" | "center";
-  /** Accessible name. Overrides a heading in the content. */
+  /** Accessible name. Defaults to "Modal". */
   ariaLabel?: string;
   className?: string;
 }
@@ -78,8 +106,6 @@ export function MorphingModal({
   const enterY = reduce ? 0 : placement === "bottom" ? 40 : 20;
   const enterScale = reduce ? 1 : 0.97;
   const panelRef = useRef<HTMLDivElement>(null);
-  const generatedTitleId = useId();
-  const [labelledBy, setLabelledBy] = useState<string>();
   const viewIdRef = useRef(viewId);
   const onCloseRef = useRef(onClose);
   const openRef = useRef(open);
@@ -108,25 +134,14 @@ export function MorphingModal({
         onCloseRef.current();
         return;
       }
-      if (event.key !== "Tab") return;
-      const panel = panelRef.current;
-      const active = document.activeElement;
-      const focusable = getCurrentFocusable(panel, viewIdRef.current);
-      if (focusable.length === 0) {
-        event.preventDefault();
-        panel?.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const outside = !panel?.contains(active);
-      if (event.shiftKey && (active === first || active === panel || outside)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || outside)) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (event.key !== "Tab" || event.defaultPrevented) return;
+      event.preventDefault();
+      focusPanel(
+        panelRef.current,
+        viewIdRef.current,
+        document.activeElement,
+        event.shiftKey ? -1 : 1,
+      );
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -138,39 +153,6 @@ export function MorphingModal({
       if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
   }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open || ariaLabel) {
-      setLabelledBy(undefined);
-      return;
-    }
-    const panel = panelRef.current;
-    if (!panel) return;
-
-    const syncTitle = () => {
-      const view = viewId
-        ? panel.querySelector<HTMLElement>(
-            `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
-          )
-        : panel;
-      const heading = view?.querySelector("h1, h2, h3, h4, h5, h6");
-      if (!heading) {
-        setLabelledBy(undefined);
-        return;
-      }
-      if (!heading.id) heading.id = generatedTitleId;
-      setLabelledBy(heading.id);
-    };
-
-    syncTitle();
-    const observer = new MutationObserver(syncTitle);
-    observer.observe(panel, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-    return () => observer.disconnect();
-  }, [open, viewId, ariaLabel, generatedTitleId]);
 
   useEffect(() => {
     if (!open || viewId === null) return;
@@ -223,8 +205,7 @@ export function MorphingModal({
               ref={panelRef}
               role="dialog"
               aria-modal="true"
-              aria-label={ariaLabel ?? (labelledBy ? undefined : "Modal")}
-              aria-labelledby={ariaLabel ? undefined : labelledBy}
+              aria-label={ariaLabel ?? "Modal"}
               tabIndex={-1}
               layout
               initial={{ opacity: 0, y: enterY, scale: enterScale }}

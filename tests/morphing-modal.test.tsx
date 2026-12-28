@@ -59,7 +59,7 @@ describe("MorphingModal", () => {
   });
 
   test("closes on Escape", async () => {
-    const { getByRole, getByText, queryByText } = render(<TestModal />);
+    const { getByRole, getByText, queryByRole } = render(<TestModal />);
 
     fireEvent.click(getByRole("button", { name: "Open wallet options" }));
     expect(getByText("Options")).toBeTruthy();
@@ -67,7 +67,7 @@ describe("MorphingModal", () => {
     fireEvent.keyDown(document, { key: "Escape" });
 
     await waitFor(() => {
-      expect(queryByText("Options")).toBeNull();
+      expect(queryByRole("dialog")).toBeNull();
     });
   });
 
@@ -141,11 +141,11 @@ describe("MorphingModal", () => {
     ).toBe(false);
   });
 
-  test("lets a portaled child hold focus", async () => {
+  test("lets Tab move through actions in a portaled child and wrap inside the modal", async () => {
     function ModalWithPopover() {
       const [view, setView] = useState<string | null>("wallet");
       return (
-        <MorphingModal viewId={view} onClose={() => setView(null)}>
+        <MorphingModal viewId={view} onClose={() => setView(null)} ariaLabel="Wallet">
           <h2>Wallet</h2>
           <Popover>
             <PopoverTrigger>
@@ -153,6 +153,7 @@ describe("MorphingModal", () => {
             </PopoverTrigger>
             <PopoverContent>
               <button type="button">Portaled action</button>
+              <button type="button">Second portaled action</button>
             </PopoverContent>
           </Popover>
         </MorphingModal>
@@ -176,12 +177,22 @@ describe("MorphingModal", () => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
 
-    expect(document.activeElement).toBe(action);
+    expect(document.activeElement === action).toBe(true);
     expect(dialog.contains(action)).toBe(false);
+
+    const second = getByRole("button", { name: "Second portaled action" });
+    fireEvent.keyDown(action, { key: "Tab" });
+    expect(document.activeElement === second).toBe(true);
+    fireEvent.keyDown(second, { key: "Tab" });
+    expect(document.activeElement === trigger).toBe(true);
+    fireEvent.keyDown(trigger, { key: "Tab", shiftKey: true });
+    expect(document.activeElement === second).toBe(true);
+    fireEvent.keyDown(second, { key: "Tab", shiftKey: true });
+    expect(document.activeElement === action).toBe(true);
   });
 
   test("closes on Escape when an unrelated listbox or menu is on the page", async () => {
-    const { getByRole, getByText, queryByText } = render(
+    const { getByRole, getByText, queryByRole } = render(
       <>
         <div role="listbox" aria-label="Page list">
           <div role="option" tabIndex={0}>
@@ -202,7 +213,7 @@ describe("MorphingModal", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
-      expect(queryByText("Options")).toBeNull();
+      expect(queryByRole("dialog")).toBeNull();
     });
   });
 
@@ -231,7 +242,7 @@ describe("MorphingModal", () => {
       );
     }
 
-    const { getByRole, getByText, queryByText } = render(
+    const { getByRole, getByText, queryByRole } = render(
       <ModalWithInlineLists />,
     );
     fireEvent.click(getByRole("button", { name: "Open wallet options" }));
@@ -240,7 +251,7 @@ describe("MorphingModal", () => {
     getByRole("option", { name: "Inline option" }).focus();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
-      expect(queryByText("Options")).toBeNull();
+      expect(queryByRole("dialog")).toBeNull();
     });
   });
 
@@ -295,7 +306,52 @@ describe("MorphingModal", () => {
     );
   });
 
-  test("names the dialog from ariaLabel, then a title, then Modal", async () => {
+  test("skips invisible, disabled and unfocusable controls in both Tab directions", async () => {
+    const { getByText } = render(
+      <MorphingModal viewId="test" onClose={() => {}}>
+        <button type="button">Visible first</button>
+        <button type="button" style={{ visibility: "hidden" }}>Invisible middle</button>
+        <fieldset disabled>
+          <button type="button">Disabled middle</button>
+        </fieldset>
+        <button type="button">Refuses focus</button>
+        <button type="button">Visible last</button>
+      </MorphingModal>,
+    );
+    const first = getByText("Visible first");
+    const last = getByText("Visible last");
+    for (const label of ["Invisible middle", "Disabled middle", "Refuses focus"]) {
+      const button = getByText(label);
+      Object.defineProperty(button, "focus", { value: () => {}, configurable: true });
+      expect(button.getClientRects().length > 0).toBe(true);
+    }
+    await waitFor(() => expect(document.activeElement === first).toBe(true));
+    fireEvent.keyDown(first, { key: "Tab" });
+    expect(document.activeElement === last).toBe(true);
+    fireEvent.keyDown(last, { key: "Tab", shiftKey: true });
+    expect(document.activeElement === first).toBe(true);
+  });
+
+  test("does not assign ids to caller headings during a morph", () => {
+    const { getByRole, rerender } = render(
+      <MorphingModal viewId="options" onClose={() => {}}>
+        <h2>Options</h2>
+      </MorphingModal>,
+    );
+    const heading = getByRole("heading", { name: "Options" });
+    expect(heading.id).toBe("");
+
+    rerender(
+      <MorphingModal viewId="private-key" onClose={() => {}} ariaLabel="Private Key">
+        <h2>Private Key</h2>
+      </MorphingModal>,
+    );
+    expect(getByRole("dialog", { name: "Private Key" })).toBeTruthy();
+    expect(heading.id).toBe("");
+    expect(getByRole("heading", { name: "Private Key" }).id).toBe("");
+  });
+
+  test("names the dialog from ariaLabel, with Modal as fallback", async () => {
     const { getByRole, rerender } = render(
       <MorphingModal viewId="named" onClose={() => {}} ariaLabel="Wallet options">
         <h2>Options</h2>
@@ -311,7 +367,7 @@ describe("MorphingModal", () => {
       </MorphingModal>,
     );
     await waitFor(() => {
-      expect(getByRole("dialog", { name: "Options" })).toBeTruthy();
+      expect(getByRole("dialog", { name: "Modal" })).toBeTruthy();
     });
 
     rerender(

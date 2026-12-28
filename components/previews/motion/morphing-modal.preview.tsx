@@ -5,6 +5,11 @@ import { useState } from "react";
 import { MorphingModal } from "@/components/motion/morphing-modal";
 
 type View = "options" | "private-key" | "recovery" | null;
+const VIEW_TITLES = {
+  options: "Options",
+  "private-key": "Private Key",
+  recovery: "Recovery Phrase",
+};
 
 export function MorphingModalPreview() {
   const [view, setView] = useState<View>(null);
@@ -20,7 +25,11 @@ export function MorphingModalPreview() {
       </button>
       <p className="text-xs text-muted-foreground">Click a row. The modal morphs height to match new content.</p>
 
-      <MorphingModal viewId={view} onClose={() => setView(null)}>
+      <MorphingModal
+        viewId={view}
+        onClose={() => setView(null)}
+        ariaLabel={view ? VIEW_TITLES[view] : undefined}
+      >
         {view === "options" ? (
           <Options
             onPrivateKey={() => setView("private-key")}
