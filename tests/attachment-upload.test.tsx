@@ -62,6 +62,38 @@ describe("AttachmentUpload", () => {
     expect(onFilesRejected).toHaveBeenCalledWith([file], "too-large");
   });
 
+  for (const source of ["picker", "drop"]) {
+    test(`${source} applies accept before counting the remaining slots`, () => {
+      const incompatible = new File(["note"], "note.txt", { type: "text/plain" });
+      const extension = new File(["report"], "report.PDF", { type: "" });
+      const mime = new File(["photo"], "photo", { type: "image/png" });
+      const exact = new File(["audio"], "track", { type: "audio/mpeg" });
+      const overflow = new File(["next"], "next.pdf");
+      const files = [incompatible, extension, mime, exact, overflow];
+      const rejected = mock(() => {});
+      const added = mock(() => {});
+      const { getByLabelText, getByRole } = render(
+        <AttachmentUpload
+          title="Add files"
+          accept=".pdf, IMAGE/*, audio/mpeg"
+          maxFiles={3}
+          onFilesRejected={rejected}
+          onFilesAdded={added}
+        />,
+      );
+
+      if (source === "picker") {
+        fireEvent.change(getByLabelText("Upload attachments"), { target: { files } });
+      } else {
+        fireEvent.drop(getByRole("button", { name: /Add files/ }), { dataTransfer: { files } });
+      }
+
+      expect(rejected).toHaveBeenCalledWith([incompatible], "invalid-type");
+      expect(rejected).toHaveBeenCalledWith([overflow], "max-files");
+      expect(added).toHaveBeenCalledWith(expect.any(Array), [extension, mime, exact]);
+    });
+  }
+
   test("shows upload progress for newly added files", async () => {
     const file = new File(["draft"], "draft.txt", {
       type: "text/plain",

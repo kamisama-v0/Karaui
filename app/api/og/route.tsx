@@ -1,10 +1,10 @@
 import { ImageResponse } from "next/og";
 import { getOgAssets } from "@/lib/og-assets";
 import { getOgFonts } from "@/lib/og-fonts";
-import { allComponents, findCategory } from "@/lib/registry";
+import { allComponents, registry } from "@/lib/registry";
 import { OG_SIZE, ogImage } from "@/lib/og";
 import { clampText } from "@/lib/seo";
-import { getPost, postPath } from "@/lib/blog";
+import { getAllPosts, postPath } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 
 // The card art has room for roughly this much body text before it overflows.
@@ -36,55 +36,54 @@ const PAGE_CARDS = {
 
 const SITE_HOST = new URL(SITE_URL).host;
 
+type Card = {
+  title: string;
+  description: string;
+  label: string;
+  command?: string;
+};
+
+// Only published selectors may start the image renderer, so arbitrary cache
+// keys cannot each trigger another copy of an identical card.
+const cards = new Map<string, Card>();
+for (const component of allComponents()) {
+  cards.set(`?component=${component.slug}`, {
+    title: component.name, description: component.description, label: "Component",
+    command: `npx shadcn add @karaui/${component.slug}`,
+  });
+}
+for (const category of registry) {
+  cards.set(`?category=${category.slug}`, {
+    title: category.name, description: category.description, label: category.name,
+  });
+}
+for (const post of getAllPosts()) {
+  cards.set(`?post=${post.slug}`, {
+    title: post.title, description: post.description, label: post.category,
+    command: `${SITE_HOST}${postPath(post.slug)}`,
+  });
+}
+for (const [slug, card] of Object.entries(PAGE_CARDS)) cards.set(`?page=${slug}`, card);
+// Kept for the public URL in the OpenUI guide's social metadata.
+cards.set("?page=openui&v=2", PAGE_CARDS.openui);
+
 export async function GET(request: Request) {
-  const requestUrl = new URL(request.url);
-  const { searchParams } = requestUrl;
-  const componentSlug = searchParams.get("component");
-  const categorySlug = searchParams.get("category");
-  const pageSlug = searchParams.get("page");
-  const postSlug = searchParams.get("post");
-  // Blog posts: title + category, looked up by slug so the card only ever
-  // shows published text.
-  const post = postSlug ? getPost(postSlug) : undefined;
-  const component = componentSlug
-    ? allComponents().find((item) => item.slug === componentSlug)
-    : undefined;
-  const category =
-    component?.category ?? (categorySlug ? findCategory(categorySlug) : undefined);
-  const page =
-    pageSlug && pageSlug in PAGE_CARDS
-      ? PAGE_CARDS[pageSlug as keyof typeof PAGE_CARDS]
-      : undefined;
-  const title =
-    post?.title ??
-    component?.name ??
-    category?.name ??
-    page?.title ??
-    "React UI for AI agents, apps and landing pages";
-  const description = clampText(
-    post?.description ??
-      component?.description ??
-      category?.description ??
-      page?.description ??
-      "Agent components, app blocks and motion primitives you install as source.",
-    OG_DESCRIPTION_LIMIT,
-  );
-  const label = post
-    ? post.category
-    : component
-      ? "Component"
-      : category
-        ? category.name
-        : page?.label ?? "Motion components";
-  const command = post
-    ? `${SITE_HOST}${postPath(post.slug)}`
-    : component
-      ? `npx shadcn add @karaui/${component.slug}`
-      : page?.command ?? "npx shadcn add @karaui/...";
+  const { search } = new URL(request.url);
+  if (search.length > 128) {
+    return new Response(null, { status: 400, headers: { "cache-control": "no-store" } });
+  }
+  const card = cards.get(search);
+  if (search && !card) {
+    return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
+  }
   const [fonts, assets] = await Promise.all([getOgFonts(), getOgAssets()]);
 
   return new ImageResponse(
-    ogImage({ title, description, label, command, ...assets }),
+    ogImage({
+      ...card,
+      description: card ? clampText(card.description, OG_DESCRIPTION_LIMIT) : undefined,
+      ...assets,
+    }),
     { ...OG_SIZE, fonts },
   );
 }
