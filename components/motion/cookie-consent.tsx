@@ -48,7 +48,10 @@ const POSITION_CLASS: Record<CookieConsentPosition, string> = {
 };
 
 export interface CookieConsentProps {
-  /** Called with the final preferences whenever the visitor decides. */
+  /**
+   * Called with the final preferences whenever the visitor decides, and once
+   * after mount when a saved `storageKey` choice is restored.
+   */
   onConsentChange?: (preferences: CookiePreferences) => void;
   /**
    * Persist the choice to `localStorage` under this key. When a saved choice
@@ -119,9 +122,23 @@ export function CookieConsent({
   });
   const titleId = useId();
   const firstToggleRef = useRef<HTMLDivElement>(null);
+  const onConsentChangeRef = useRef(onConsentChange);
+  onConsentChangeRef.current = onConsentChange;
+  const reportedStoredKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (storageKey && readStored(storageKey)) return;
+    if (storageKey) {
+      const stored = readStored(storageKey);
+      if (stored) {
+        // Report after mount so callers can gate scripts on a returning visit.
+        // The ref keeps Strict Mode's extra effect pass from calling twice.
+        if (reportedStoredKeyRef.current !== storageKey) {
+          reportedStoredKeyRef.current = storageKey;
+          onConsentChangeRef.current?.(stored);
+        }
+        return;
+      }
+    }
     const timer = window.setTimeout(() => setVisible(true), delay);
     return () => window.clearTimeout(timer);
   }, [storageKey, delay]);
