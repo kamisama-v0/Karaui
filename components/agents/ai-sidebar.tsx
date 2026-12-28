@@ -606,7 +606,7 @@ export function AISidebar({
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const movePendingRef = useRef(false);
   const renderedItems = internalItems;
-  const selectedId = activeId ?? internalActiveId;
+  const selectedId = activeId !== undefined ? activeId : internalActiveId;
 
   useEffect(() => {
     if (items) setInternalItems(items);
