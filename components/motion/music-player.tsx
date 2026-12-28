@@ -159,6 +159,17 @@ export function MusicPlayer({
   const track = tracks[safeIndex];
   const duration = track?.duration ?? 0;
 
+  // `order` is built from the queue length and otherwise only rebuilt when
+  // shuffle toggles, so a later `tracks` change would leave stale indices.
+  useEffect(() => {
+    setOrder((current) => {
+      if (current.length === tracks.length) return current;
+      return shuffle
+        ? shuffledOrder(tracks.length, safeIndex, tracks.length * 31 + safeIndex)
+        : tracks.map((_, i) => i);
+    });
+  }, [tracks, shuffle, safeIndex]);
+
   const audioRef = useRef<HTMLAudioElement>(null);
   const time = useMotionValue(0);
   const buffered = useMotionValue(0);
