@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { limitMcpRequest, MAX_MCP_BODY_BYTES, MAX_MCP_URL_LENGTH, MAX_REGISTRY_BODY_BYTES } from "../src/body.js";
+import { limitMcpRequest, readBoundedBody, MAX_MCP_BODY_BYTES, MAX_MCP_URL_LENGTH, MAX_REGISTRY_BODY_BYTES } from "../src/body.js";
 import { registerRegistryTools } from "../src/tools.js";
 
 const registryUrl = "https://registry.example";
@@ -213,7 +213,7 @@ describe("HTTP request boundary", () => {
     expect((await result.text()).length).toBe(MAX_MCP_BODY_BYTES);
   });
 
-  test("reassembles valid streamed requests without losing multibyte text", async () => {
+  function streamedRequest() {
     const chunk = "é".repeat(100);
     const count = 100;
     const stream = new ReadableStream<Uint8Array>({
@@ -222,11 +222,26 @@ describe("HTTP request boundary", () => {
         controller.close();
       },
     });
-    const request = new Request("https://mcp.example/sse/message", { method: "POST", body: stream });
+    return {
+      request: new Request("https://mcp.example/sse/message", { method: "POST", body: stream }),
+      expected: chunk.repeat(count),
+    };
+  }
+
+  test("reads valid streamed requests without losing multibyte text", async () => {
+    const { request, expected } = streamedRequest();
+    const body = await readBoundedBody(request, MAX_MCP_BODY_BYTES);
+    expect(new TextDecoder().decode(body)).toBe(expected);
+  });
+
+  // HappyDOM's Request constructor ignores an overridden body on a consumed
+  // stream. The MCP suite runs on native Bun Request, matching the Worker API.
+  test.skipIf(typeof window !== "undefined")("forwards the exact reassembled stream body", async () => {
+    const { request, expected } = streamedRequest();
     const result = await limitMcpRequest(request);
     expect(result instanceof Request).toBe(true);
     if (!(result instanceof Request)) throw new Error("Expected forwarded request");
-    expect(await result.text()).toBe(chunk.repeat(count));
+    expect(await result.text()).toBe(expected);
   });
 
   test("rejects an oversized declared body and an oversized stream without a length header", async () => {
