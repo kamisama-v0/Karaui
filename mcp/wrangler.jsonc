@@ -4,7 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-05-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": false },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 0.1 },
+    "traces": { "enabled": false }
+  },
   "vars": {
     "REGISTRY_URL": "https://karaui.kamisama-v0.my.id"
   },

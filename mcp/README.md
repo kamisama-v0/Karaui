@@ -20,8 +20,10 @@ Streamable HTTP is recommended. An SSE endpoint (`/sse`) exists for legacy clien
 |---|---|---|
 | `list_components` | `category?` | components (slug, name, category, description) |
 | `search_components` | `query` | best-matching components |
-| `get_component` | `slug` | description, dependencies, all source files, install command |
-| `get_install_command` | `slug`, `packageManager?` | shadcn CLI command per package manager |
+| `get_component` | `slug` | description, dependencies, all source files, install command when the slug is installable |
+| `get_install_command` | `slug`, `packageManager?` | shadcn CLI command for an exact name in `/r/registry.json` |
+
+Install variants such as `button-base` may differ from documentation slugs such as `button`. An install command is only returned for a registered install name. Slugs are limited to 64 lowercase letters, digits and hyphens; search terms to 256 characters. Remote MCP requests are limited to 64 KiB.
 
 ## Develop
 
@@ -29,6 +31,7 @@ Streamable HTTP is recommended. An SSE endpoint (`/sse`) exists for legacy clien
 bun install
 bun run dev        # local worker at http://localhost:8787
 bun run typecheck
+bun test tests/hardening.test.ts
 ```
 
 ## Deploy
