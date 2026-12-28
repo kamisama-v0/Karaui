@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useState,
   type KeyboardEvent,
@@ -26,14 +27,20 @@ type Ctx = {
   baseId: string;
   panels: ReadonlySet<string>;
   setPanelMounted: (value: string, mounted: boolean) => void;
+  triggers: readonly string[];
+  setTriggerMounted: (value: string, mounted: boolean) => void;
 };
 
+function safeDomValue(value: string) {
+  return encodeURIComponent(value);
+}
+
 function tabDomId(baseId: string, value: string) {
-  return `${baseId}-tab-${value}`;
+  return `${baseId}-tab-${safeDomValue(value)}`;
 }
 
 function panelDomId(baseId: string, value: string) {
-  return `${baseId}-panel-${value}`;
+  return `${baseId}-panel-${safeDomValue(value)}`;
 }
 
 function moveTabFocus(
@@ -60,7 +67,7 @@ function moveTabFocus(
   else next = tabs.length - 1;
   const tab = tabs[next];
   const nextValue = tab.getAttribute("data-value");
-  if (nextValue) setValue(nextValue);
+  if (nextValue !== null) setValue(nextValue);
   tab.focus();
 }
 
@@ -98,6 +105,7 @@ export function Tabs({
 }) {
   const [internal, setInternal] = useState(defaultValue ?? "");
   const [panels, setPanels] = useState(() => new Set<string>());
+  const [triggers, setTriggers] = useState<string[]>([]);
   const layoutId = useId();
   const reduce = useReducedMotion();
   const controlled = value !== undefined;
@@ -119,6 +127,14 @@ export function Tabs({
       return next;
     });
   }, []);
+  const setTriggerMounted = useCallback((triggerValue: string, mounted: boolean) => {
+    setTriggers((prev) => {
+      if (mounted) return [...prev, triggerValue];
+      const index = prev.indexOf(triggerValue);
+      if (index < 0) return prev;
+      return prev.filter((_, i) => i !== index);
+    });
+  }, []);
   const contextValue = useMemo(
     () => ({
       value: current,
@@ -128,8 +144,10 @@ export function Tabs({
       baseId: layoutId,
       panels,
       setPanelMounted,
+      triggers,
+      setTriggerMounted,
     }),
-    [current, layoutId, panels, setPanelMounted, setValue, variant],
+    [current, layoutId, panels, setPanelMounted, setTriggerMounted, setValue, triggers, variant],
   );
   return (
     <MotionConfig transition={reduce ? { duration: 0 } : transition}>
@@ -176,10 +194,16 @@ export function TabsTrigger({
   className?: string;
   indicatorClassName?: string;
 }) {
-  const { value: current, setValue, layoutId, variant, baseId, panels } = useTabs();
+  const { value: current, setValue, layoutId, variant, baseId, panels, triggers, setTriggerMounted } =
+    useTabs();
   const active = current === value;
   const tabId = tabDomId(baseId, value);
   const panelId = panels.has(value) ? panelDomId(baseId, value) : undefined;
+  const tabStop = triggers.includes(current) ? current : triggers[0];
+  useLayoutEffect(() => {
+    setTriggerMounted(value, true);
+    return () => setTriggerMounted(value, false);
+  }, [setTriggerMounted, value]);
 
   if (variant === "underline") {
     return (
@@ -190,7 +214,7 @@ export function TabsTrigger({
         data-value={value}
         aria-selected={active}
         aria-controls={panelId}
-        tabIndex={active ? 0 : -1}
+        tabIndex={tabStop === value ? 0 : -1}
         onClick={() => setValue(value)}
         className={cn(
           "relative isolate px-3 pb-2.5 pt-1 -mb-px text-sm font-medium transition-colors min-h-[44px] inline-flex items-center",
@@ -236,7 +260,7 @@ export function TabsTrigger({
         data-value={value}
         aria-selected={active}
         aria-controls={panelId}
-        tabIndex={active ? 0 : -1}
+        tabIndex={tabStop === value ? 0 : -1}
         onClick={() => setValue(value)}
         className={cn(
           "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none",

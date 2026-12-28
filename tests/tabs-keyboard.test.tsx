@@ -81,4 +81,50 @@ describe("Tabs keyboard pattern", () => {
     expect(preview.hasAttribute("aria-controls")).toBe(false);
     expect(code.hasAttribute("aria-controls")).toBe(false);
   });
+
+  test("when no tab matches the current value, the first tab is the tab stop", () => {
+    const { getAllByRole } = render(
+      <Tabs>
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    );
+
+    const tabs = getAllByRole("tab");
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1]);
+    expect(tabs.every((tab) => tab.getAttribute("aria-selected") === "false")).toBe(true);
+  });
+
+  test("ids stay valid for values with spaces, and arrow keys can select an empty value", () => {
+    const { getByRole } = render(
+      <Tabs defaultValue="foo bar">
+        <TabsList>
+          <TabsTrigger value="foo bar">Foo bar</TabsTrigger>
+          <TabsTrigger value="">Empty</TabsTrigger>
+        </TabsList>
+        <TabsContent value="foo bar">Spaced panel</TabsContent>
+        <TabsContent value="">Empty panel</TabsContent>
+      </Tabs>,
+    );
+
+    const spaced = getByRole("tab", { name: "Foo bar" });
+    const spacedPanel = getByRole("tabpanel");
+    expect(spaced.id.includes(" ")).toBe(false);
+    expect(spacedPanel.id.includes(" ")).toBe(false);
+    expect(spaced.getAttribute("aria-controls")).toBe(spacedPanel.id);
+    expect(spacedPanel.getAttribute("aria-labelledby")).toBe(spaced.id);
+    expect(document.getElementById(spaced.getAttribute("aria-controls") ?? "")).toBe(spacedPanel);
+
+    spaced.focus();
+    fireEvent.keyDown(spaced, { key: "ArrowRight" });
+
+    const empty = getByRole("tab", { name: "Empty" });
+    expect(empty.getAttribute("aria-selected")).toBe("true");
+    const emptyPanel = getByRole("tabpanel");
+    expect(emptyPanel.textContent).toBe("Empty panel");
+    expect(empty.getAttribute("aria-controls")).toBe(emptyPanel.id);
+    expect(emptyPanel.getAttribute("aria-labelledby")).toBe(empty.id);
+  });
 });
