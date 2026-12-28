@@ -2,13 +2,17 @@
 
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
+  Children,
   createContext,
+  isValidElement,
+  type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useContext,
   useId,
   useMemo,
+  useRef,
   useState,
-  type ReactNode,
 } from "react";
 import { SPRING_LAYOUT, SPRING_PRESS } from "@/lib/ease";
 import { TOUCH_TARGET_CLASS } from "@/lib/touch";
@@ -18,7 +22,32 @@ type RadioCtx = {
   value: string;
   setValue: (value: string) => void;
   layoutId: string;
+  tabStop: string;
 };
+
+type RadioItemMeta = { value: string; disabled: boolean };
+
+function collectRadioItems(children: ReactNode): RadioItemMeta[] {
+  const items: RadioItemMeta[] = [];
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return;
+    if (child.type === RadioGroupItem) {
+      const props = child.props as RadioGroupItemProps;
+      items.push({ value: props.value, disabled: Boolean(props.disabled) });
+      return;
+    }
+    const nested = (child.props as { children?: ReactNode } | undefined)?.children;
+    if (nested != null) items.push(...collectRadioItems(nested));
+  });
+  return items;
+}
+
+function enabledRadios(root: HTMLElement | null) {
+  if (!root) return [];
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+  );
+}
 
 const RadioCtx = createContext<RadioCtx | null>(null);
 
@@ -49,6 +78,7 @@ export function RadioGroup({
 }: RadioGroupProps) {
   const [internal, setInternal] = useState(defaultValue);
   const layoutId = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const controlled = value !== undefined;
   const current = controlled ? value : internal;
@@ -59,16 +89,48 @@ export function RadioGroup({
     },
     [controlled, onValueChange],
   );
+  const items = collectRadioItems(children);
+  const enabled = items.filter((item) => !item.disabled);
+  // Roving tab stop: the checked radio, or the first enabled one when none is.
+  const tabStop =
+    enabled.find((item) => item.value === current)?.value ?? enabled[0]?.value ?? "";
   const contextValue = useMemo(
-    () => ({ value: current, setValue, layoutId }),
-    [current, layoutId, setValue],
+    () => ({ value: current, setValue, layoutId, tabStop }),
+    [current, layoutId, setValue, tabStop],
   );
+
+  const move = (from: HTMLElement, dir: 1 | -1) => {
+    const radios = enabledRadios(groupRef.current);
+    const index = radios.indexOf(from as HTMLButtonElement);
+    if (index < 0 || radios.length === 0) return;
+    const next = radios[(index + dir + radios.length) % radios.length];
+    if (!next) return;
+    next.focus();
+    const nextValue = next.dataset.value;
+    if (nextValue && nextValue !== current) setValue(nextValue);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target.getAttribute("role") !== "radio") {
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      event.preventDefault();
+      move(target, 1);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      move(target, -1);
+    }
+  };
 
   return (
     <MotionConfig transition={reduce ? { duration: 0 } : SPRING_LAYOUT}>
       <RadioCtx.Provider value={contextValue}>
         <div
+          ref={groupRef}
           role="radiogroup"
+          onKeyDown={onKeyDown}
           className={cn(
             "flex gap-3",
             orientation === "vertical" ? "flex-col" : "flex-row flex-wrap",
@@ -97,7 +159,7 @@ export function RadioGroupItem({
   className,
   id: idProp,
 }: RadioGroupItemProps) {
-  const { value: groupValue, setValue, layoutId } = useRadioGroup();
+  const { value: groupValue, setValue, layoutId, tabStop } = useRadioGroup();
   const autoId = useId();
   const id = idProp ?? autoId;
   const reduce = useReducedMotion();
@@ -118,6 +180,8 @@ export function RadioGroupItem({
         role="radio"
         aria-checked={selected}
         disabled={disabled}
+        tabIndex={disabled ? -1 : tabStop === value ? 0 : -1}
+        data-value={value}
         onClick={() => !disabled && setValue(value)}
         whileTap={reduce || disabled ? undefined : { scale: 0.92 }}
         transition={SPRING_PRESS}
