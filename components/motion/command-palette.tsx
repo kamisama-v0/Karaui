@@ -223,7 +223,12 @@ export function CommandPalette({
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const it = filtered[active];
+      const option = (e.target as HTMLElement | null)?.closest?.("[data-index]");
+      const index =
+        option instanceof HTMLElement && option.dataset.index != null
+          ? Number(option.dataset.index)
+          : active;
+      const it = filtered[index];
       if (it) {
         it.onSelect();
         setOpen(false);
@@ -360,7 +365,7 @@ export function CommandPalette({
                           it.onSelect();
                           setOpen(false);
                         }}
-                        tabIndex={open ? 0 : -1}
+                        tabIndex={-1}
                         className={cn(
                           "relative isolate flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors",
                           isActive

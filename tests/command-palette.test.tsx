@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { CommandPalette } from "@/components/motion/command-palette";
@@ -118,5 +118,49 @@ describe("CommandPalette focus", () => {
     expect(
       getByRole("option", { name: "Settings" }).getAttribute("aria-selected"),
     ).toBe("true");
+  });
+
+  test("runs the command the user is on when Enter follows Tab", async () => {
+    const onHome = mock(() => {});
+    const onSettings = mock(() => {});
+    const onNew = mock(() => {});
+
+    function SelectHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open command palette
+          </button>
+          <CommandPalette
+            open={open}
+            onOpenChange={setOpen}
+            items={[
+              { id: "home", label: "Go to Home", onSelect: onHome },
+              { id: "settings", label: "Settings", onSelect: onSettings },
+              { id: "new", label: "Create document", onSelect: onNew },
+            ]}
+          />
+        </div>
+      );
+    }
+
+    const { getByRole } = render(<SelectHarness />);
+    const trigger = getByRole("button", { name: "Open command palette" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const input = await waitFor(() => getByRole("combobox"));
+    await waitFor(() => expect(document.activeElement).toBe(input));
+
+    pressTab();
+    expect(document.activeElement).toBe(input);
+
+    const settings = getByRole("option", { name: "Settings" });
+    settings.focus();
+    fireEvent.keyDown(settings, { key: "Enter" });
+
+    expect(onSettings).toHaveBeenCalledTimes(1);
+    expect(onHome).not.toHaveBeenCalled();
+    expect(onNew).not.toHaveBeenCalled();
   });
 });
