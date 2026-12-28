@@ -59,7 +59,7 @@ describe("MorphingModal", () => {
     fireEvent.click(getByRole("button", { name: "Open wallet options" }));
     expect(getByText("Options")).toBeTruthy();
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document, { key: "Escape" });
 
     await waitFor(() => {
       expect(queryByText("Options")).toBeNull();
@@ -80,7 +80,7 @@ describe("MorphingModal", () => {
       expect(dialog.contains(document.activeElement)).toBe(true);
     });
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
       expect(document.activeElement).toBe(trigger);
     });
@@ -125,7 +125,7 @@ describe("MorphingModal", () => {
     });
   });
 
-  test("lets a portaled popover keep focus and handle Escape", async () => {
+  test("lets a portaled child hold focus", async () => {
     function ModalWithPopover() {
       const [view, setView] = useState<string | null>("wallet");
       return (
@@ -143,7 +143,7 @@ describe("MorphingModal", () => {
       );
     }
 
-    const { getByRole, queryByRole } = render(<ModalWithPopover />);
+    const { getByRole } = render(<ModalWithPopover />);
     const dialog = await waitFor(() => getByRole("dialog", { name: "Modal" }));
     const trigger = getByRole("button", { name: "Open actions" });
 
@@ -162,17 +162,69 @@ describe("MorphingModal", () => {
 
     expect(document.activeElement).toBe(action);
     expect(dialog.contains(action)).toBe(false);
+  });
 
-    fireEvent.keyDown(window, { key: "Escape" });
+  test("closes on Escape when an unrelated listbox or menu is on the page", async () => {
+    const { getByRole, getByText, queryByText } = render(
+      <>
+        <div role="listbox" aria-label="Page list">
+          <div role="option" tabIndex={0}>
+            Page option
+          </div>
+        </div>
+        <div role="menu" aria-label="Page menu">
+          <button type="button" role="menuitem">
+            Page item
+          </button>
+        </div>
+        <TestModal />
+      </>,
+    );
+
+    fireEvent.click(getByRole("button", { name: "Open wallet options" }));
+    expect(getByText("Options")).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
-      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      expect(queryByText("Options")).toBeNull();
     });
-    expect(getByRole("dialog", { name: "Modal" })).toBeTruthy();
-    expect(getByRole("heading", { name: "Wallet" })).toBeTruthy();
+  });
 
-    fireEvent.keyDown(window, { key: "Escape" });
+  test("closes on Escape when the modal contains an inline listbox or menu", async () => {
+    function ModalWithInlineLists() {
+      const [view, setView] = useState<string | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setView("options")}>
+            Open wallet options
+          </button>
+          <MorphingModal viewId={view} onClose={() => setView(null)}>
+            <h2>Options</h2>
+            <div role="listbox" aria-label="Inline list">
+              <div role="option" tabIndex={0}>
+                Inline option
+              </div>
+            </div>
+            <div role="menu" aria-label="Inline menu">
+              <button type="button" role="menuitem">
+                Inline item
+              </button>
+            </div>
+          </MorphingModal>
+        </>
+      );
+    }
+
+    const { getByRole, getByText, queryByText } = render(
+      <ModalWithInlineLists />,
+    );
+    fireEvent.click(getByRole("button", { name: "Open wallet options" }));
+    expect(getByText("Options")).toBeTruthy();
+
+    getByRole("option", { name: "Inline option" }).focus();
+    fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
-      expect(queryByRole("dialog", { name: "Modal" })).toBeNull();
+      expect(queryByText("Options")).toBeNull();
     });
   });
 });

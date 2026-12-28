@@ -43,35 +43,6 @@ function focusPanel(panel: HTMLElement | null, viewId: string | null) {
   (focusable[0] ?? panel).focus({ preventScroll: true });
 }
 
-function isInactiveOverlay(node: Element) {
-  return Boolean(node.closest("[inert], [aria-hidden='true']"));
-}
-
-function openNestedOverlay(panel: HTMLElement | null) {
-  if (!panel) return null;
-  const nodes = document.querySelectorAll<HTMLElement>(
-    '[role="dialog"], [role="menu"], [role="listbox"]',
-  );
-  for (const node of nodes) {
-    if (node === panel || isInactiveOverlay(node)) continue;
-    if (panel.contains(node)) {
-      if (node.getAttribute("role") !== "dialog") return node;
-      continue;
-    }
-    return node;
-  }
-  return null;
-}
-
-function isInsideNestedOverlay(
-  panel: HTMLElement | null,
-  node: Node | null,
-) {
-  if (!panel || !(node instanceof Node)) return false;
-  const overlay = openNestedOverlay(panel);
-  return Boolean(overlay?.contains(node));
-}
-
 export interface MorphingModalProps {
   /** Which view is currently shown. `null` closes the modal. */
   viewId: string | null;
@@ -118,7 +89,6 @@ export function MorphingModal({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (event.defaultPrevented) return;
-        if (openNestedOverlay(panelRef.current)) return;
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -126,7 +96,6 @@ export function MorphingModal({
       if (event.key !== "Tab") return;
       const panel = panelRef.current;
       const active = document.activeElement;
-      if (isInsideNestedOverlay(panel, active)) return;
       const focusable = getCurrentFocusable(panel, viewIdRef.current);
       if (focusable.length === 0) {
         event.preventDefault();
@@ -145,11 +114,11 @@ export function MorphingModal({
       }
     };
 
-    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
       openRef.current = false;
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prev;
       if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
@@ -165,7 +134,6 @@ export function MorphingModal({
         `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
       );
       if (current?.contains(document.activeElement)) return;
-      if (isInsideNestedOverlay(panel, document.activeElement)) return;
       focusPanel(panel, viewId);
     });
     return () => cancelAnimationFrame(frame);
