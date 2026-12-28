@@ -49,11 +49,15 @@ export function BloomMenu({
   const reduce = useReducedMotion();
   const layoutId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        restoreFocusRef.current = true;
+        setOpen(false);
+      }
     };
     const onPointer = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node))
@@ -65,6 +69,20 @@ export function BloomMenu({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPointer);
     };
+  }, [open]);
+
+  // popLayout clones the trigger and replaces its ref, so a mount callback
+  // never sees the button. Focus it from this root once the menu closes.
+  useEffect(() => {
+    if (open) {
+      restoreFocusRef.current = false;
+      return;
+    }
+    if (!restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    ref.current
+      ?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')
+      ?.focus({ preventScroll: true });
   }, [open]);
 
   const morph = reduce ? { duration: 0.15 } : SPRING_FOLDER;
