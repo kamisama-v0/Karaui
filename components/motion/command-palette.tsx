@@ -49,6 +49,23 @@ function fuzzyMatch(needle: string, hay: string) {
   return false;
 }
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[contenteditable='true']",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+function getFocusable(root: HTMLElement | null) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.tabIndex >= 0 && !el.closest("[inert]") && el.getClientRects().length > 0,
+  );
+}
+
 // Opened via a keyboard shortcut many times a day — entrance must read as
 // instant. Tight spring, even faster exit.
 const PANEL_SPRING = {
@@ -91,6 +108,9 @@ export function CommandPalette({
   }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,11 +133,50 @@ export function CommandPalette({
 
   useEffect(() => {
     if (open) {
+      if (!wasOpenRef.current) {
+        const active = document.activeElement;
+        returnFocusRef.current =
+          active instanceof HTMLElement ? active : null;
+      }
+      wasOpenRef.current = true;
       updateQuery("");
       setActive(0);
       requestAnimationFrame(() => inputRef.current?.focus());
+      return;
     }
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
+    const previous = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (previous?.isConnected) previous.focus({ preventScroll: true });
   }, [open, updateQuery]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      const focusable = getFocusable(panel);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const outside = !panel?.contains(active);
+      if (event.shiftKey && (active === first || active === panel || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -199,6 +258,7 @@ export function CommandPalette({
       <motion.button
         type="button"
         aria-label="Close command palette"
+        tabIndex={-1}
         initial={false}
         animate={{ opacity: open ? 1 : 0 }}
         transition={{ duration: open ? 0.18 : 0.12, ease: EASE_OUT }}
@@ -210,9 +270,11 @@ export function CommandPalette({
       />
       <div className="pointer-events-none absolute inset-0 flex items-start justify-center p-4 pt-[18vh]">
         <motion.div
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label="Command palette"
+          tabIndex={-1}
           initial={false}
           animate={{
             opacity: open ? 1 : 0,
