@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Check, Zap } from "lucide-react";
 import { useDesignStyle } from "@/components/app/chrome/use-design-style";
+import { SakugaFxTextField } from "@/components/app/preferences/sakuga-fx-text-field";
 import { Button, StatefulButton } from "@/components/motion/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/motion/card";
 import { Input } from "@/components/motion/input";
@@ -47,6 +48,8 @@ export function SakugaStyleExample() {
           {style === "sakuga" ? <><Check aria-hidden="true" className="size-3.5" /> In use</> : <>Use Sakuga <ArrowUpRight aria-hidden="true" className="size-3.5" /></>}
         </Button>
       </div>
+
+      <div className="mb-5 rounded-xl border border-border bg-card p-4"><SakugaFxTextField /></div>
 
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Card className="gap-4">

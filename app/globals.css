@@ -379,6 +379,18 @@
     }
 }
 
+/* The bare preview document paints its entire scrolling canvas. A stage-local
+ * background stops where normal flow stops (e.g. an open absolute menu). */
+@layer base {
+    html:has(main[data-preview-page]) {
+        @apply preview-stage;
+    }
+
+    body:has(main[data-preview-page]) {
+        background: transparent;
+    }
+}
+
 /* Block viewer stage: a quiet dot grid in theme tokens, behind every framed
  * preview (inside the iframe) and its loading placeholder. */
 @utility preview-stage {

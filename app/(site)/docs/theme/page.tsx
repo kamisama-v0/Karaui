@@ -105,6 +105,9 @@ export default function ThemePage() {
         <code className="rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-xs text-foreground">globals.css</code>{" "}
         after the theme variables. Sakuga adds optional ink outlines and short impact
         accents to existing controls; system reduced-motion settings suppress the extra motion.
+        The impact-text preference below stays in this browser and is not part of the copied theme CSS.
+        Installed projects can set a plain-text <code>data-sakuga-text</code> attribute on a supported
+        marked control (for example, a karaUI Button); leave it empty for the per-control Japanese default.
       </p>
       <div className="mt-6 space-y-6">
         <SakugaStyleExample />

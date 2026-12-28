@@ -36,7 +36,7 @@ export default async function PreviewPage({ params }: Params) {
   if (!Preview) notFound();
 
   return (
-    <main>
+    <main data-preview-page="">
       <PreviewFrameBridge>
         <Preview />
       </PreviewFrameBridge>

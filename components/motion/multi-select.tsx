@@ -494,6 +494,7 @@ export function MultiSelect({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer convenience only — the combobox input inside owns focus and keyboard. */}
       <div
         ref={fieldRef}
+        data-karaui-fx="picker"
         onMouseDown={onFieldMouseDown}
         data-state={open ? "open" : "closed"}
         className={cn(
@@ -582,6 +583,7 @@ export function MultiSelect({
         {open ? (
           <motion.div
             key="panel"
+            data-karaui-preview-overlay=""
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={

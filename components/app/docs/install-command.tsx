@@ -38,6 +38,8 @@ export function InstallCommand({
   slug?: string;
 }) {
   const [pm, setPm] = useState<PM>("bun");
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [nameIndex, setNameIndex] = useState(0);
 
   useEffect(() => {
@@ -100,12 +102,13 @@ export function InstallCommand({
           <span className="text-[#24292f] dark:text-[#e6edf3]">{" shadcn "}</span>
           <span className="text-[#0550ae] dark:text-[#79c0ff]">add</span>
           <span className="text-[#24292f]/70 dark:text-[#e6edf3]/60">{" "}{REGISTRY_NAMESPACE}/</span>
-          <ActionSwapCascadeText
-            value={currentSlug}
-            className="font-medium text-[#0a3069] dark:text-[#a5d6ff]"
-          >
-            {currentSlug}
-          </ActionSwapCascadeText>
+          {mounted ? (
+            <ActionSwapCascadeText value={currentSlug} className="font-medium text-[#0a3069] dark:text-[#a5d6ff]">
+              {currentSlug}
+            </ActionSwapCascadeText>
+          ) : (
+            <span className="font-medium text-[#0a3069] dark:text-[#a5d6ff]">{currentSlug}</span>
+          )}
         </div>
       </div>
     </div>

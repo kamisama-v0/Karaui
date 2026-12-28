@@ -9,6 +9,7 @@ import {
   type PrefsMessage,
 } from "@/lib/preview-frame";
 import { cn } from "@/lib/utils";
+import { normalizeSakugaFxText, SAKUGA_FX_ROOT_ATTR } from "@/lib/sakuga-fx-text";
 
 /**
  * The iframe of a bare /preview page. Pushes the page's theme setting, design
@@ -27,8 +28,8 @@ export function PreviewFrame({
   src: string;
   title: string;
   height: number;
-  onContentHeight: (height: number) => void;
-  /** Ignore pointer input (while the width handle is dragged over it). */
+  onContentHeight: (height: number, overlayHeight: number) => void;
+  /** Ignore pointer input while either resize handle owns the pointer. */
   passive?: boolean;
   className?: string;
 }) {
@@ -47,6 +48,7 @@ export function PreviewFrame({
       theme: themeRef.current ?? null,
       style: root.getAttribute("data-style"),
       accent: root.getAttribute("data-accent"),
+      fxText: normalizeSakugaFxText(root.getAttribute(SAKUGA_FX_ROOT_ATTR)),
     };
     target.postMessage(message, window.location.origin);
   }, []);
@@ -62,7 +64,7 @@ export function PreviewFrame({
     const observer = new MutationObserver(postPrefs);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-style", "data-accent"],
+      attributeFilter: ["class", "data-style", "data-accent", SAKUGA_FX_ROOT_ATTR],
     });
     return () => observer.disconnect();
   }, [postPrefs]);
@@ -72,7 +74,7 @@ export function PreviewFrame({
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin) return;
       if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
-      if (isHeightMessage(event.data)) onHeightRef.current(event.data.height);
+      if (isHeightMessage(event.data)) onHeightRef.current(event.data.height, event.data.overlayHeight ?? 0);
       else if (isReadyMessage(event.data)) postPrefs();
     };
     window.addEventListener("message", onMessage);

@@ -68,6 +68,12 @@ describe("Sakuga design style", () => {
     const css = sakugaThemeStylesheet("site");
     expect(css.includes("::after")).toBe(false);
     expect(css.includes("pointer-events: none")).toBe(true);
+    expect(css.includes('content: var(--sakuga-fx-lettering, "ドン!") / "";')).toBe(true);
+    expect(css.includes("カチッ!")).toBe(true);
+    expect(css.includes("パッ!")).toBe(true);
+    expect(css.includes("シュッ!")).toBe(true);
+    expect(css.includes("Noto Sans CJK JP")).toBe(true);
+    expect(css.includes("data-karaui-ripple")).toBe(true);
     expect(css.includes(":not(:disabled)")).toBe(true);
     expect(css.includes("focus-visible")).toBe(true);
     expect(css.includes("outline-offset")).toBe(true);

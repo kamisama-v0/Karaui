@@ -4,6 +4,7 @@ import {
   Check,
   ExternalLink,
   Monitor,
+  MoveVertical,
   RotateCw,
   Smartphone,
   Tablet,
@@ -42,11 +43,14 @@ import { SPRING_LAYOUT } from "@/lib/ease";
 import {
   clampFrameHeight,
   clampFrameWidth,
+  clampManualFrameHeight,
   FRAME_BOUNDS,
   MIN_FRAME_WIDTH,
+  MAX_MANUAL_FRAME_HEIGHT,
   PRESET_WIDTHS,
   presetFor,
   presetTarget,
+  resolveFrameHeight,
   type ViewerKind,
   type ViewerPreset,
 } from "@/lib/preview-frame";
@@ -139,8 +143,11 @@ export function BlockViewerClient({
   const [requested, setRequested] = useState<number | null>(null);
   const [available, setAvailable] = useState<number | null>(null);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const [requestedHeight, setRequestedHeight] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [readout, setReadout] = useState(false);
+  const [heightDragging, setHeightDragging] = useState(false);
+  const [readout, setReadout] = useState<"width" | "height" | null>(null);
   const [inView, setInView] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -152,6 +159,8 @@ export function BlockViewerClient({
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(
     null,
   );
+
+  const heightDrag = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
 
   const width = useMotionValue(0);
   const widthLabel = useTransform(width, (v) => `${Math.round(v)}px`);
@@ -221,10 +230,10 @@ export function BlockViewerClient({
     [],
   );
 
-  const flashReadout = () => {
-    setReadout(true);
+  const flashReadout = (dimension: "width" | "height" = "width") => {
+    setReadout(dimension);
     if (readoutTimer.current) clearTimeout(readoutTimer.current);
-    readoutTimer.current = setTimeout(() => setReadout(false), WIDTH_READOUT_MS);
+    readoutTimer.current = setTimeout(() => setReadout(null), WIDTH_READOUT_MS);
   };
 
   /**
@@ -270,8 +279,8 @@ export function BlockViewerClient({
 
   const endDrag = (event: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.pointerId !== event.pointerId) return;
-    releasePointer(event.currentTarget, event.pointerId);
     drag.current = null;
+    releasePointer(event.currentTarget, event.pointerId);
     setDragging(false);
     resizeTo(Math.round(width.get()), false);
   };
@@ -304,8 +313,54 @@ export function BlockViewerClient({
   };
 
   const bounds = FRAME_BOUNDS[kind];
-  const frameHeight =
-    contentHeight === null ? bounds.initial : clampFrameHeight(contentHeight, kind);
+  const minimumHeight = Math.max(bounds.min, clampFrameHeight(overlayHeight, kind));
+  const frameHeight = resolveFrameHeight(contentHeight, overlayHeight, requestedHeight, kind);
+
+  const reportHeight = useCallback((height: number, requiredOverlayHeight: number) => {
+    setContentHeight(height);
+    setOverlayHeight(requiredOverlayHeight);
+  }, []);
+
+  const resizeHeight = (next: number) => {
+    setRequestedHeight(Math.max(minimumHeight, clampManualFrameHeight(next, kind)));
+  };
+
+  const onHeightPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus();
+    capturePointer(event.currentTarget, event.pointerId);
+    heightDrag.current = { pointerId: event.pointerId, startY: event.clientY, startHeight: frameHeight };
+    setHeightDragging(true);
+  };
+
+  const onHeightPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const state = heightDrag.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    resizeHeight(state.startHeight + event.clientY - state.startY);
+  };
+
+  const endHeightDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (heightDrag.current?.pointerId !== event.pointerId) return;
+    heightDrag.current = null;
+    releasePointer(event.currentTarget, event.pointerId);
+    setHeightDragging(false);
+  };
+
+  const onHeightKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
+    let next: number | null;
+    switch (event.key) {
+      case "ArrowUp": next = frameHeight - step; break;
+      case "ArrowDown": next = frameHeight + step; break;
+      case "Home": next = minimumHeight; break;
+      case "End": next = MAX_MANUAL_FRAME_HEIGHT; break;
+      default: return;
+    }
+    event.preventDefault();
+    resizeHeight(next);
+    flashReadout("height");
+  };
   const activePreset = presetFor(requested);
   const presets = narrow ? PRESETS.filter((p) => p.value !== "tablet") : PRESETS;
   const ariaWidth =
@@ -353,6 +408,17 @@ export function BlockViewerClient({
                 ))}
               </fieldset>
               <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
+              <Tooltip content="Auto-fit height" side="bottom">
+                <button
+                  type="button"
+                  className={TOOL_BUTTON}
+                  aria-label={`Auto-fit ${name} preview height`}
+                  aria-pressed={requestedHeight === null}
+                  onClick={() => setRequestedHeight(null)}
+                >
+                  <MoveVertical aria-hidden="true" />
+                </button>
+              </Tooltip>
               <Tooltip content="Open in new tab" side="bottom">
                 <a
                   href={src}
@@ -369,7 +435,7 @@ export function BlockViewerClient({
                   type="button"
                   className={TOOL_BUTTON}
                   aria-label={`Refresh ${name} preview`}
-                  onClick={() => setReloadKey((key) => key + 1)}
+                  onClick={() => { setOverlayHeight(0); setContentHeight(null); setReloadKey((key) => key + 1); }}
                 >
                   <RotateCw aria-hidden="true" />
                 </button>
@@ -393,18 +459,18 @@ export function BlockViewerClient({
                 src={src}
                 title={`${name} preview`}
                 height={frameHeight}
-                onContentHeight={setContentHeight}
-                passive={dragging}
+                onContentHeight={reportHeight}
+                passive={dragging || heightDragging}
               />
             ) : (
               <div aria-hidden="true" className="preview-stage" style={{ height: frameHeight }} />
             )}
-            {dragging || readout ? (
+            {dragging || heightDragging || readout ? (
               <motion.span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 font-mono text-[11px] text-background tabular-nums shadow-sm"
               >
-                {widthLabel}
+                {heightDragging || readout === "height" ? `${frameHeight}px` : widthLabel}
               </motion.span>
             ) : null}
           </motion.div>
@@ -424,6 +490,7 @@ export function BlockViewerClient({
               onPointerMove={onPointerMove}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
+              onLostPointerCapture={endDrag}
               onKeyDown={onKeyDown}
               onDoubleClick={() => selectPreset("desktop")}
               className={cn(
@@ -443,6 +510,36 @@ export function BlockViewerClient({
             </div>
           )}
         </div>
+        {/* Height is independently adjustable, including on touch devices. */}
+        <motion.div
+          role="separator"
+          tabIndex={0}
+          aria-orientation="horizontal"
+          aria-controls={frameId}
+          aria-label={`Resize ${name} preview height`}
+          aria-valuemin={minimumHeight}
+          aria-valuemax={MAX_MANUAL_FRAME_HEIGHT}
+          aria-valuenow={frameHeight}
+          onPointerDown={onHeightPointerDown}
+          onPointerMove={onHeightPointerMove}
+          onPointerUp={endHeightDrag}
+          onPointerCancel={endHeightDrag}
+          onLostPointerCapture={endHeightDrag}
+          onKeyDown={onHeightKeyDown}
+          onDoubleClick={() => setRequestedHeight(null)}
+          className={cn("group/height-handle flex h-6 cursor-row-resize touch-none select-none items-center justify-center outline-none", TOUCH_GESTURE_CLASS)}
+          style={{ width: available === null ? "100%" : width }}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-1 w-10 rounded-full bg-border opacity-60 transition-[background-color,opacity,transform,box-shadow] duration-150",
+              "group-hover/height-handle:scale-x-125 group-hover/height-handle:bg-muted-foreground group-hover/height-handle:opacity-100",
+              "group-focus-visible/height-handle:scale-x-125 group-focus-visible/height-handle:bg-ring group-focus-visible/height-handle:ring-2 group-focus-visible/height-handle:ring-ring group-focus-visible/height-handle:ring-offset-2 group-focus-visible/height-handle:ring-offset-background",
+              heightDragging && "scale-x-125 bg-muted-foreground opacity-100",
+            )}
+          />
+        </motion.div>
       </div>
 
       {hasCode && files && view === "code" ? (

@@ -107,6 +107,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         data-karaui-fx="button"
         data-karaui-variant={variant}
         data-karaui-size={size}
+        data-karaui-ripple={ripple ? "" : undefined}
         type="button"
         whileTap={reduce ? undefined : { scale: pressScale }}
         whileHover={reduce || !canHover ? undefined : { scale: 1.02 }}

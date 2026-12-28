@@ -1,3 +1,4 @@
+import { DESIGN_STYLES } from "@/lib/styles";
 import { allComponents, findCategory, registry } from "@/lib/registry";
 import { componentDates } from "@/lib/component-dates";
 import { pageUrlFor, withSignature } from "@/lib/signature";
@@ -454,7 +455,7 @@ export async function buildIndex() {
   return {
     name: "karaUI",
     description:
-      "React components for AI agent interfaces, app screens and landing pages, animated with Motion, themed by shadcn tokens and 10 design styles.",
+      `React components for AI agent interfaces, app screens and landing pages, animated with Motion, themed by shadcn tokens and ${DESIGN_STYLES.length} design styles.`,
     site: SITE_URL,
     endpoints: {
       llms: `${SITE_URL}/llms.txt`,

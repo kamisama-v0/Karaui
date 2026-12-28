@@ -11,12 +11,20 @@ export type ThemeCssRules = { [selector: string]: string | ThemeCssRules };
 
 const BUTTON = '[data-karaui-fx="button"]:not([data-karaui-variant="ghost"]):not([data-karaui-size="icon"])';
 const CHOICE = ':is([data-karaui-fx="switch"], [data-karaui-fx="choice"])';
-const FIELD = ':is([data-karaui-fx="field"], [data-karaui-fx="composer"])';
+const PICKER = '[data-karaui-fx="picker"]';
+const FIELD = `:is([data-karaui-fx="field"], [data-karaui-fx="composer"], ${PICKER})`;
 const ACTION = '[data-karaui-fx="action"]';
 const TOGGLE = '[data-karaui-fx="toggle"]';
 const SELECT = '[data-karaui-fx="select"]';
 const TAB = '[data-karaui-fx="tab"]';
 const PRESS = `:is(${BUTTON}, ${CHOICE}, ${SELECT}, ${TAB}, ${ACTION}, ${TOGGLE}):not(:disabled):not([aria-disabled="true"])`;
+const PICKER_OPEN = `${PICKER}[data-state="open"]`;
+const pressEffect = (attr = "") => [
+  `${PRESS}${attr}:active::before`,
+  `${PRESS}${attr}:not([data-karaui-fx-bound]):focus:not(:focus-visible):not(:active)::before`,
+  `${PRESS}${attr}[data-karaui-fx-burst]::before`,
+  `${PICKER_OPEN}${attr}::before`,
+].join(", ");
 
 const impactStrokes = [
   "linear-gradient(137deg, transparent 37%, var(--sakuga-impact) 39% 61%, transparent 63%) left top / 16px 16px no-repeat",
@@ -33,6 +41,25 @@ const impactStrokes = [
 export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
   const scope = mode === "site" ? '[data-style="sakuga"]' : ":root";
   const boundary = '[data-style]:not([data-style="sakuga"])';
+  const releaseFrames = {
+    "0%": { opacity: ".9", scale: ".84 .92" },
+    "28%": { opacity: "1", scale: "1.06 1.15" },
+    "62%": { opacity: ".78", scale: "1.17 1.1" },
+    "100%": { opacity: "0", scale: "1.25 1.15" },
+  };
+  const customText = (attr: string): ThemeCssRules => ({
+    content: `attr(${attr}) / ""`,
+    display: "block",
+    "text-align": "end",
+    "text-overflow": "ellipsis",
+    overflow: "hidden",
+    "inset-inline-start": "auto",
+    "inset-inline-end": "-12px",
+    "inline-size": "max(4.5em, 100%)",
+    "max-inline-size": "min(18ch, 65vw)",
+    "transform-origin": "right top",
+    "unicode-bidi": "isolate",
+  });
   return {
     "@keyframes karaui-sakuga-impact": {
       "0%": { opacity: "0", scale: ".72 .82" },
@@ -40,18 +67,19 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
       "58%": { opacity: "1", scale: "1.12 1.04" },
       "100%": { opacity: "0", scale: "1.22 1.1" },
     },
-    "@keyframes karaui-sakuga-release": {
-      "0%": { opacity: ".9", scale: ".84 .92" },
-      "28%": { opacity: "1", scale: "1.06 1.15" },
-      "62%": { opacity: ".78", scale: "1.17 1.1" },
-      "100%": { opacity: "0", scale: "1.25 1.15" },
-    },
+    "@keyframes karaui-sakuga-release": releaseFrames,
+    "@keyframes karaui-sakuga-release-alt": releaseFrames,
     [`@scope (${scope}) to (${boundary})`]: {
       [`${BUTTON}, ${SELECT}`]: {
         "border-radius": "var(--radius-lg)",
         "box-shadow": "inset 0 0 0 1.5px var(--sakuga-ink), 3px 3px 0 var(--sakuga-cel)",
         "font-weight": "650",
+        "--sakuga-fx-lettering": '"ドン!"',
       },
+      [`${BUTTON}[data-karaui-ripple]`]: { overflow: "visible" },
+      [`${SELECT}, ${TAB}, ${PICKER}`]: { "--sakuga-fx-lettering": '"パッ!"' },
+      [PICKER]: { position: "relative" },
+      [`${CHOICE}, ${TOGGLE}`]: { "--sakuga-fx-lettering": '"カチッ!"' },
       "[data-slot=card]": {
         "border-color": "var(--sakuga-ink)",
       },
@@ -67,6 +95,7 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
         "outline-offset": "2px",
       },
       [`${ACTION}`]: {
+        "--sakuga-fx-lettering": '"シュッ!"',
         "box-shadow": "inset 0 0 0 1.5px var(--sakuga-ink), 2px 2px 0 var(--sakuga-cel)",
       },
       [`${TOGGLE}[aria-pressed="true"]`]: {
@@ -108,20 +137,51 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
           scale: ".95 .9",
           translate: "1px 1px",
         },
-        [`${PRESS}:active::before, ${PRESS}:focus:not(:focus-visible):not(:active)::before`]: {
-          content: '""',
+        [pressEffect()]: {
+          // Empty CSS alternative text keeps the decorative Japanese glyphs
+          // out of accessible names. Local fonts, not an imported font/asset.
+          content: 'var(--sakuga-fx-lettering, "ドン!") / ""',
           position: "absolute",
-          inset: "-10px -14px",
+          inset: "-24px -15px -11px",
+          display: "flex",
+          "align-items": "flex-start",
+          "justify-content": "flex-end",
+          "font-family": '"Noto Sans CJK JP", "Yu Gothic", "Hiragino Sans", Meiryo, sans-serif',
+          "font-weight": "900",
+          "font-style": "italic",
+          "font-size": "clamp(19px, 2em, 34px)",
+          "line-height": "1",
+          "letter-spacing": "-.06em",
+          "white-space": "nowrap",
+          color: "var(--sakuga-ink)",
+          "text-shadow": "-1px -1px 0 var(--background), 1px -1px 0 var(--background), -1px 1px 0 var(--background), 1px 1px 0 var(--background), 3px 3px 0 var(--sakuga-impact)",
+          rotate: "-7deg",
           "pointer-events": "none",
           "z-index": "2",
           background: impactStrokes,
           opacity: "0",
-          animation: "karaui-sakuga-impact 240ms cubic-bezier(.18,.7,.25,1) both",
+          animation: "karaui-sakuga-impact 320ms cubic-bezier(.18,.7,.25,1) both",
         },
         // Pointer release retriggers even when the same control stays focused.
         // Keyboard navigation never starts this release effect on focus alone.
-        [`${PRESS}:focus:not(:focus-visible):not(:active)::before`]: {
-          animation: "karaui-sakuga-release 420ms cubic-bezier(.18,.7,.25,1) both",
+        [`${PRESS}:not([data-karaui-fx-bound]):focus:not(:focus-visible):not(:active)::before, ${PRESS}[data-karaui-fx-burst="a"]::before, ${PICKER_OPEN}::before`]: {
+          animation: "karaui-sakuga-release 540ms cubic-bezier(.18,.7,.25,1) both",
+        },
+        [`${PRESS}[data-karaui-fx-burst="b"]::before`]: {
+          animation: "karaui-sakuga-release-alt 540ms cubic-bezier(.18,.7,.25,1) both",
+        },
+        [`${CHOICE}:active::before, ${CHOICE}:not([data-karaui-fx-bound]):focus:not(:focus-visible):not(:active)::before, ${CHOICE}[data-karaui-fx-burst]::before`]: {
+          "justify-content": "flex-start",
+        },
+        // CSS attr() reads inert element data: strings never become CSS source.
+        [pressEffect('[data-karaui-fx-override]:not([data-karaui-fx-override=""])')]: customText("data-karaui-fx-override"),
+        // Explicit per-control labels take precedence over the site's setting.
+        [pressEffect('[data-sakuga-text]:not([data-sakuga-text=""])')]: customText("data-sakuga-text"),
+        [`${CHOICE}[data-karaui-fx-override]:is(:active,[data-karaui-fx-burst])::before, ${CHOICE}[data-sakuga-text]:is(:active,[data-karaui-fx-burst])::before`]: {
+          "inset-inline-start": "-12px",
+          "inset-inline-end": "auto",
+          "text-align": "start",
+          "transform-origin": "left top",
         },
       },
     },

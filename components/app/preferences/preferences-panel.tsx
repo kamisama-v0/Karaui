@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Check, Copy, X } from "lucide-react";
 import { Drawer } from "@/components/motion/drawer";
+import { useDesignStyle } from "@/components/app/chrome/use-design-style";
+import { SakugaFxTextField } from "@/components/app/preferences/sakuga-fx-text-field";
 import { cn } from "@/lib/utils";
 import { ACCENT_LIST, accentExportCss } from "@/lib/accents";
 import {
@@ -26,6 +28,7 @@ export function PreferencesPanel() {
     setPanelOpen,
   } = usePreferences();
   const [copied, setCopied] = useState(false);
+  const { style } = useDesignStyle();
 
   const exportCss = accentExportCss(accent);
   const copyAccent = async () => {
@@ -107,6 +110,8 @@ export function PreferencesPanel() {
           {copied ? "Copied CSS" : "Copy accent CSS"}
         </button>
       </section>
+
+      {style === "sakuga" ? <SakugaFxTextField /> : null}
 
       <section>
         <p className="font-display text-xs font-medium uppercase text-muted-foreground">
