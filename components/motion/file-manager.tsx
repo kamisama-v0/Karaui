@@ -225,7 +225,11 @@ export function FileManager({
   className,
 }: FileManagerProps) {
   const reduce = useReducedMotion();
+  // Dropped files live on this copy. `useState(root)` only takes the first
+  // tree, so a later `root` from the caller has to replace it. Same-reference
+  // rerenders keep the copy, which is how the preview holds uploads.
   const [tree, setTree] = useState(root);
+  const seenRoot = useRef(root);
   const [path, setPathState] = useControllable(pathProp, defaultPath, onPathChange);
   const [view, setView] = useControllable(viewProp, defaultView, onViewChange);
   const [selection, setSelection] = useControllable(
@@ -239,6 +243,25 @@ export function FileManager({
   const dragDepth = useRef(0);
   const anchor = useRef<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+
+  if (root !== seenRoot.current) {
+    seenRoot.current = root;
+    setTree(root);
+    const nextTrail = findFolder(root, path);
+    const nextPath = nextTrail.slice(1).map((node) => node.id);
+    if (
+      nextPath.length !== path.length ||
+      nextPath.some((id, index) => id !== path[index])
+    ) {
+      setPathState(nextPath);
+    }
+    const nextFolder = nextTrail[nextTrail.length - 1] ?? root;
+    const allowed = new Set((nextFolder.children ?? []).map((child) => child.id));
+    const nextSelection = selection.filter((id) => allowed.has(id));
+    if (nextSelection.length !== selection.length) {
+      setSelection(nextSelection);
+    }
+  }
 
   const trail = findFolder(tree, path);
   const folder = trail[trail.length - 1];
