@@ -95,7 +95,7 @@ describe("FileManager root updates", () => {
 
     await waitFor(() => {
       expect(view.getByText("notes.txt")).toBeTruthy();
-      expect(view.queryByText("readme.md")).toBeNull();
+      expect(view.queryByText("readme.md") === null).toBe(true);
     });
     expect(view.getByText("My Drive")).toBeTruthy();
     expect(view.queryByText("Docs")).toBeNull();
@@ -136,7 +136,7 @@ describe("FileManager root updates", () => {
 
       await waitFor(() => {
         expect(view.getByText("notes.txt")).toBeTruthy();
-        expect(view.queryByText("readme.md")).toBeNull();
+        expect(view.queryByText("readme.md") === null).toBe(true);
       });
       expect(
         errors.some((message) =>
