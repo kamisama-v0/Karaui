@@ -221,20 +221,33 @@ export function PhoneInput({
     [countries],
   );
 
+  const seedValue = valueProp ?? defaultValue;
   const [internalCountry, setInternalCountry] = useState(() => {
-    const initial = defaultValue
-      ? detectCountry(defaultValue, countries, defaultCountry)?.country.code
+    const initial = seedValue
+      ? detectCountry(seedValue, countries, defaultCountry)?.country.code
       : undefined;
     return initial ?? defaultCountry;
   });
-  const countryCode = countryProp ?? internalCountry;
-  const country = findCountry(countryCode) ?? fallback;
-
+  const [syncedValue, setSyncedValue] = useState(valueProp);
   const [internalNational, setInternalNational] = useState(() =>
-    defaultValue
-      ? (detectCountry(defaultValue, countries, defaultCountry)?.national ?? "")
+    seedValue
+      ? (detectCountry(seedValue, countries, defaultCountry)?.national ?? "")
       : "",
   );
+  // Controlled E.164 can change to another country's number without a
+  // `country` prop. Follow that value, but keep the current country when it
+  // still shares the detected dial code (US/CA, etc.).
+  if (valueProp !== syncedValue) {
+    setSyncedValue(valueProp);
+    if (countryProp === undefined && valueProp) {
+      const detected = detectCountry(valueProp, countries, internalCountry);
+      if (detected && detected.country.code !== internalCountry) {
+        setInternalCountry(detected.country.code);
+      }
+    }
+  }
+  const countryCode = countryProp ?? internalCountry;
+  const country = findCountry(countryCode) ?? fallback;
   const controlled = valueProp !== undefined;
   const national = controlled
     ? valueProp
