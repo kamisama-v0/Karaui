@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildComponentMarkdown } from "@/lib/component-markdown";
-import { allRegistryTargets, allShadcnTargets, buildEntry, buildShadcnItem, findCategoryBySlug, findRegistryTarget } from "@/lib/registry-server";
-import { DESIGN_STYLES, findStyleByRegistrySlug, styleRegistryItem, styleRegistrySlug } from "@/lib/styles";
+import { allRegistryTargets, allShadcnTargets, buildEntry, buildShadcnItem, buildPublishedStyleRegistryItem, findCategoryBySlug, findRegistryTarget } from "@/lib/registry-server";
+import { DESIGN_STYLES, findStyleByRegistrySlug, styleRegistrySlug } from "@/lib/styles";
 
 export const dynamic = "force-static";
 // Only the prerendered slugs exist; unknown ones 404 without running code.
@@ -28,7 +28,7 @@ export async function GET(
 
   const designStyle = isShadcnItem ? findStyleByRegistrySlug(componentSlug) : null;
   if (designStyle) {
-    return NextResponse.json(styleRegistryItem(designStyle), {
+    return NextResponse.json(await buildPublishedStyleRegistryItem(designStyle), {
       headers: {
         "cache-control": "public, max-age=300, s-maxage=3600",
         "access-control-allow-origin": "*",

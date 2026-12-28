@@ -42,13 +42,33 @@ export function applySakugaFxText(root: HTMLElement, value: unknown) {
   return normalized;
 }
 
+/** A component or its surrounding wrapper can override the global preference
+ * without requiring the component to forward an additional prop. */
+export function applySakugaControlFxText(controlOrWrapper: HTMLElement, value: unknown) {
+  const text = normalizeSakugaFxText(value);
+  if (text) controlOrWrapper.setAttribute("data-sakuga-text", text);
+  else controlOrWrapper.removeAttribute("data-sakuga-text");
+  return text;
+}
+
+export type SakugaFxScope = "site" | "installed";
+
 const MARKER = "[data-karaui-fx]";
 const BOUND_ATTR = "data-karaui-fx-bound";
 const BURST_ATTR = "data-karaui-fx-burst";
 const PRESS_TYPES = new Set(["button", "switch", "choice", "select", "tab", "action", "toggle"]);
 
-function inSakugaScope(control: Element) {
-  return control.closest("[data-style]")?.getAttribute("data-style") === "sakuga";
+function inSakugaScope(control: Element, scope: SakugaFxScope) {
+  const nearest = control.closest("[data-style]");
+  return nearest ? nearest.getAttribute("data-style") === "sakuga" : scope === "installed";
+}
+
+function textForControl(control: Element, root: HTMLElement) {
+  const local = control.closest("[data-sakuga-text]");
+  // Wrapper overrides cannot leak across an intervening independent style.
+  const sameScope = local && local.closest("[data-style]") === control.closest("[data-style]");
+  return (sameScope ? normalizeSakugaFxText(local.getAttribute("data-sakuga-text")) : "") ||
+    normalizeSakugaFxText(root.getAttribute(SAKUGA_FX_ROOT_ATTR));
 }
 
 function canBurst(control: Element) {
@@ -63,7 +83,10 @@ function canBurst(control: Element) {
  * text. Keyboard-generated trusted clicks get the same release animation.
  * No global animation loop, HTML parser, CSS construction or network.
  */
-export function bindSakugaFxText(doc: Document) {
+export function bindSakugaFxText(
+  doc: Document,
+  { scope = "site" }: { scope?: SakugaFxScope } = {},
+) {
   const view = doc.defaultView;
   if (!view) return () => {};
   const root = doc.documentElement;
@@ -77,14 +100,14 @@ export function bindSakugaFxText(doc: Document) {
     control.removeAttribute(BURST_ATTR);
   };
   const syncControl = (control: Element) => {
-    if (!inSakugaScope(control)) {
+    if (!inSakugaScope(control, scope)) {
       control.removeAttribute(BOUND_ATTR);
       control.removeAttribute(SAKUGA_FX_OVERRIDE_ATTR);
       clearBurst(control);
       return;
     }
     control.setAttribute(BOUND_ATTR, "");
-    const text = normalizeSakugaFxText(root.getAttribute(SAKUGA_FX_ROOT_ATTR));
+    const text = textForControl(control, root);
     if (text) control.setAttribute(SAKUGA_FX_OVERRIDE_ATTR, text);
     else control.removeAttribute(SAKUGA_FX_OVERRIDE_ATTR);
   };
@@ -104,7 +127,7 @@ export function bindSakugaFxText(doc: Document) {
     const control = eventControl(event);
     if (!control) return;
     syncControl(control);
-    if (!event.isTrusted || !inSakugaScope(control) || !canBurst(control) || view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!event.isTrusted || !inSakugaScope(control, scope) || !canBurst(control) || view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const existing = timers.get(control);
     if (existing !== undefined) view.clearTimeout(existing);
     const phase = phases.get(control) === "a" ? "b" : "a";

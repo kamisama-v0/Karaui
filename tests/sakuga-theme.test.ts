@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { buildPublishedStyleRegistryItem } from "@/lib/registry-server";
 import { DEFAULT_STYLE, DESIGN_STYLES, designStylesStylesheet, findStyleByRegistrySlug, getDesignStyle, styleExportCss, styleRegistryItem } from "@/lib/styles";
 import { sakugaThemeRules, sakugaThemeStylesheet } from "@/lib/sakuga-theme";
 
@@ -62,6 +64,19 @@ describe("Sakuga design style", () => {
     expect(item.css).toEqual(sakugaThemeRules("installed"));
     expect(item.cssVars.light["sakuga-ink"]).toBeTruthy();
     expect(item.cssVars.dark["sakuga-ink"]).toBeTruthy();
+  });
+
+  test("published Sakuga installs the exact optional safe helper only for this theme", async () => {
+    const item = await buildPublishedStyleRegistryItem(getDesignStyle("sakuga"));
+    const files = "files" in item ? item.files : [];
+    expect(files.length).toBe(1);
+    expect(files[0]?.path).toBe("lib/sakuga-fx-text.ts");
+    expect(files[0]?.type).toBe("registry:lib");
+    expect(files[0]?.content).toBe(await readFile("lib/sakuga-fx-text.ts", "utf8"));
+    expect(item.css).toEqual(sakugaThemeRules("installed"));
+    for (const style of DESIGN_STYLES.filter((style) => style.id !== "sakuga")) {
+      expect(await buildPublishedStyleRegistryItem(style)).toEqual(styleRegistryItem(style));
+    }
   });
 
   test("effects preserve touch ::after targets and are only animated under no-preference", () => {

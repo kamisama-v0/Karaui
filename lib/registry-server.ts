@@ -1,4 +1,4 @@
-import { DESIGN_STYLES } from "@/lib/styles";
+import { DESIGN_STYLES, styleRegistryItem, type DesignStyle } from "@/lib/styles";
 import { allComponents, findCategory, registry } from "@/lib/registry";
 import { componentDates } from "@/lib/component-dates";
 import { pageUrlFor, withSignature } from "@/lib/signature";
@@ -448,6 +448,18 @@ export async function buildShadcnRegistry(): Promise<ShadcnRegistry> {
     name: "karaui",
     homepage: SITE_URL,
     items: items.filter((item): item is Omit<ShadcnRegistryItem, "$schema"> => item !== null),
+  };
+}
+
+/** Theme CSS is deterministic. Sakuga alone also ships its optional
+ * dependency-free safe text/activation helper to the consumer's lib folder. */
+export async function buildPublishedStyleRegistryItem(style: DesignStyle) {
+  const item = styleRegistryItem(style);
+  if (style.id !== "sakuga") return item;
+  const path = "lib/sakuga-fx-text.ts";
+  return {
+    ...item,
+    files: [{ path, type: "registry:lib" as const, content: await readSourceFile(path) }],
   };
 }
 

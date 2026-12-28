@@ -47,6 +47,22 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
     "62%": { opacity: ".78", scale: "1.17 1.1" },
     "100%": { opacity: "0", scale: "1.25 1.15" },
   };
+  // Keep horizontal impact growth inside the control's anchored side on
+  // phone-width previews (including a full-width button, not just centered demos).
+  const compactImpact = {
+    "0%": { opacity: "0", scale: ".8 .82" },
+    "22%": { opacity: "1", scale: "1 1.09" },
+    "58%": { opacity: "1", scale: "1 1.04" },
+    "100%": { opacity: "0", scale: "1 1.1" },
+  };
+  const compactRelease = {
+    "0%": { opacity: ".9", scale: ".84 .92" },
+    "28%": { opacity: "1", scale: "1 1.15" },
+    "62%": { opacity: ".78", scale: "1 1.1" },
+    "100%": { opacity: "0", scale: "1 1.15" },
+  };
+  const globalAttr = '[data-karaui-fx-override]:not([data-karaui-fx-override=""])';
+  const localAttr = '[data-sakuga-text]:not([data-sakuga-text=""])';
   const customText = (attr: string): ThemeCssRules => ({
     content: `attr(${attr}) / ""`,
     display: "block",
@@ -54,10 +70,11 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
     "text-overflow": "ellipsis",
     overflow: "hidden",
     "inset-inline-start": "auto",
-    "inset-inline-end": "-12px",
+    "inset-inline-end": "0px",
     "inline-size": "max(4.5em, 100%)",
     "max-inline-size": "min(18ch, 65vw)",
     "transform-origin": "right top",
+    rotate: "-4deg",
     "unicode-bidi": "isolate",
   });
   return {
@@ -69,6 +86,9 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
     },
     "@keyframes karaui-sakuga-release": releaseFrames,
     "@keyframes karaui-sakuga-release-alt": releaseFrames,
+    "@keyframes karaui-sakuga-impact-compact": compactImpact,
+    "@keyframes karaui-sakuga-release-compact": compactRelease,
+    "@keyframes karaui-sakuga-release-compact-alt": compactRelease,
     [`@scope (${scope}) to (${boundary})`]: {
       [`${BUTTON}, ${SELECT}`]: {
         "border-radius": "var(--radius-lg)",
@@ -142,7 +162,12 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
           // out of accessible names. Local fonts, not an imported font/asset.
           content: 'var(--sakuga-fx-lettering, "ドン!") / ""',
           position: "absolute",
-          inset: "-24px -15px -11px",
+          inset: "-24px 0 -11px",
+          "inset-inline-start": "auto",
+          "inset-inline-end": "0px",
+          "inline-size": "max(4.5em, 100%)",
+          "max-inline-size": "min(65vw, 32rem)",
+          "transform-origin": "right top",
           display: "flex",
           "align-items": "flex-start",
           "justify-content": "flex-end",
@@ -172,16 +197,32 @@ export function sakugaThemeRules(mode: "site" | "installed"): ThemeCssRules {
         },
         [`${CHOICE}:active::before, ${CHOICE}:not([data-karaui-fx-bound]):focus:not(:focus-visible):not(:active)::before, ${CHOICE}[data-karaui-fx-burst]::before`]: {
           "justify-content": "flex-start",
+          "inset-inline-start": "0px",
+          "inset-inline-end": "auto",
+          "transform-origin": "left top",
         },
         // CSS attr() reads inert element data: strings never become CSS source.
-        [pressEffect('[data-karaui-fx-override]:not([data-karaui-fx-override=""])')]: customText("data-karaui-fx-override"),
+        [pressEffect(globalAttr)]: customText("data-karaui-fx-override"),
         // Explicit per-control labels take precedence over the site's setting.
-        [pressEffect('[data-sakuga-text]:not([data-sakuga-text=""])')]: customText("data-sakuga-text"),
+        [pressEffect(localAttr)]: customText("data-sakuga-text"),
         [`${CHOICE}[data-karaui-fx-override]:is(:active,[data-karaui-fx-burst])::before, ${CHOICE}[data-sakuga-text]:is(:active,[data-karaui-fx-burst])::before`]: {
-          "inset-inline-start": "-12px",
+          "inset-inline-start": "0px",
           "inset-inline-end": "auto",
           "text-align": "start",
           "transform-origin": "left top",
+        },
+        "@media (max-width: 480px)": {
+          [`${pressEffect()}, ${pressEffect(globalAttr)}, ${pressEffect(localAttr)}`]: {
+            rotate: "0deg",
+            "font-size": "clamp(17px, 1.45em, 24px)",
+            animation: "karaui-sakuga-impact-compact 320ms cubic-bezier(.18,.7,.25,1) both",
+          },
+          [`${PRESS}:not([data-karaui-fx-bound]):focus:not(:focus-visible):not(:active)::before, ${PRESS}[data-karaui-fx-burst="a"]::before, ${PICKER_OPEN}::before, ${PRESS}${globalAttr}[data-karaui-fx-burst="a"]::before, ${PRESS}${localAttr}[data-karaui-fx-burst="a"]::before, ${PICKER_OPEN}${globalAttr}::before, ${PICKER_OPEN}${localAttr}::before`]: {
+            animation: "karaui-sakuga-release-compact 540ms cubic-bezier(.18,.7,.25,1) both",
+          },
+          [`${PRESS}[data-karaui-fx-burst="b"]::before, ${PRESS}${globalAttr}[data-karaui-fx-burst="b"]::before, ${PRESS}${localAttr}[data-karaui-fx-burst="b"]::before`]: {
+            animation: "karaui-sakuga-release-compact-alt 540ms cubic-bezier(.18,.7,.25,1) both",
+          },
         },
       },
     },

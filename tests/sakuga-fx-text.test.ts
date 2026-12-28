@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  applySakugaFxText, isSakugaFxText, normalizeSakugaFxText,
+  applySakugaControlFxText, applySakugaFxText, isSakugaFxText, normalizeSakugaFxText,
   SAKUGA_FX_MAX_GRAPHEMES, SAKUGA_FX_ROOT_ATTR,
 } from "@/lib/sakuga-fx-text";
 import { isPrefsMessage, MSG_PREFS } from "@/lib/preview-frame";
@@ -40,6 +40,11 @@ describe("Sakuga custom FX text", () => {
     expect(JSON.stringify(styleRegistryItem(getDesignStyle("sakuga"))).includes("</style><script>")).toBe(false);
     expect(applySakugaFxText(root, "")).toBe("");
     expect(root.hasAttribute(SAKUGA_FX_ROOT_ATTR)).toBe(false);
+    expect(applySakugaControlFxText(root, "<svg/onload=x=1>")).toBe("<svg/onload=x=1>");
+    expect(root.getAttribute("data-sakuga-text")).toBe("<svg/onload=x=1>");
+    expect(root.querySelector("svg")).toBeNull();
+    expect(applySakugaControlFxText(root, "")).toBe("");
+    expect(root.hasAttribute("data-sakuga-text")).toBe(false);
   });
 
   test("validates the same inert bounded text before accepting preview preferences", () => {
