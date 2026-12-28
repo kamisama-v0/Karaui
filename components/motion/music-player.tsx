@@ -88,6 +88,7 @@ const formatTime = (seconds: number) => {
 
 /** Deterministic shuffle (mulberry32) that keeps `first` at the front. */
 function shuffledOrder(length: number, first: number, seed: number) {
+  if (length === 0) return [];
   let t = seed >>> 0;
   const rand = () => {
     t += 0x6d2b79f5;

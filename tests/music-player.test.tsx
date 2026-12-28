@@ -96,6 +96,26 @@ describe("MusicPlayer track list changes", () => {
     expect(afterPrev).toBeLessThan(two.length);
   });
 
+  test("an initially empty shuffled queue renders nothing", () => {
+    const { container } = render(
+      <MusicPlayer tracks={[]} defaultShuffle defaultQueueOpen />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  test("an open shuffled queue survives emptying and refilling the list", () => {
+    const { container, getAllByRole, getByLabelText, rerender } = render(
+      <MusicPlayer tracks={tracks(3)} defaultShuffle defaultQueueOpen />,
+    );
+    expect(getAllByRole("listitem")).toHaveLength(3);
+    rerender(<MusicPlayer tracks={[]} defaultShuffle defaultQueueOpen />);
+    expect(container.firstChild).toBeNull();
+    rerender(<MusicPlayer tracks={tracks(2, "new")} defaultShuffle defaultQueueOpen />);
+    expect(getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(getByLabelText("Next track"));
+    expect(getAllByRole("listitem")).toHaveLength(2);
+  });
+
   test("open queue survives a shrink without reading a missing track", () => {
     const five = tracks(5);
     const two = tracks(2, "n");
