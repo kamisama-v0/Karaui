@@ -119,7 +119,7 @@ export function ProjectFolder({
 
   const setExpanded = useCallback(
     (next: boolean) => {
-      if (disabled || previewItems.length === 0) return;
+      if (disabled || (next && previewItems.length === 0)) return;
       if (!expandedControlled) setInternalExpanded(next);
       onExpandedChange?.(next);
     },
@@ -141,8 +141,8 @@ export function ProjectFolder({
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    if (reduce && isClosing) finishClose();
-  }, [finishClose, isClosing, reduce]);
+    if (isClosing && (reduce || previewItems.length === 0)) finishClose();
+  }, [finishClose, isClosing, previewItems.length, reduce]);
 
   useEffect(() => {
     if (!isExpanded) return;
