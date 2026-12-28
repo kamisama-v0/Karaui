@@ -1,3 +1,5 @@
+import { sakugaThemeRules, sakugaThemeStylesheet, type ThemeCssRules } from "@/lib/sakuga-theme";
+
 /**
  * Site-wide design styles: a style re-skins every token (palette, radius
  * scale, shadow scale, fonts) independently of light/dark mode.
@@ -25,7 +27,8 @@ export type DesignStyleId =
   | "hand-drawn"
   | "retro"
   | "flat"
-  | "bento";
+  | "bento"
+  | "sakuga";
 
 type Vars = Record<string, string>;
 
@@ -664,6 +667,67 @@ export const DESIGN_STYLES: DesignStyle[] = [
       charts: ["#60a5fa", "#fb923c", "#34d399", "#facc15", "#f472b6"],
     }),
   },
+  {
+    id: "sakuga",
+    name: "Sakuga",
+    description: "Cel-ink contours, warm paper, lavender shadows and sharp pink impact accents.",
+    traits: ["Drawn silhouettes", "Solid offset shadows", "Intentional impact motion"],
+    shared: {
+      ...radii(["3px", "5px", "7px", "10px", "14px", "18px", "23px", "30px"]),
+      ...hardShadows("var(--sakuga-cel)", [1, 2, 3, 4, 6, 8, 10]),
+      ...fonts("var(--font-geist-sans)", "var(--font-space-grotesk)"),
+    },
+    light: {
+      ...palette({
+        background: "#f7f2e9",
+        foreground: "#28233e",
+        card: "#fffdf8",
+        muted: "#eae3de",
+        mutedForeground: "#60586c",
+        border: "#8b7f9a",
+        borderStrong: "#746784",
+        primary: "#a99aee",
+        primaryForeground: "#241b3d",
+        secondary: "#f2e8f6",
+        secondaryForeground: "#28233e",
+        accent: "#ef97be",
+        accentForeground: "#2d213b",
+        destructive: "#b52d59",
+        success: "#24725a",
+        warning: "#9b5415",
+        ring: "#a62865",
+        charts: ["#7563bf", "#bf477d", "#237c76", "#a56620", "#485b8c"],
+      }),
+      "--sakuga-ink": "#302743",
+      "--sakuga-cel": "#aa9ce4",
+      "--sakuga-impact": "#dc4b92",
+    },
+    dark: {
+      ...palette({
+        background: "#1a1725",
+        foreground: "#fbf3eb",
+        card: "#2b263a",
+        muted: "#383148",
+        mutedForeground: "#cec1d7",
+        border: "#80718c",
+        borderStrong: "#b0a0c4",
+        primary: "#b9a7ff",
+        primaryForeground: "#251a3d",
+        secondary: "#40364f",
+        secondaryForeground: "#fbf3eb",
+        accent: "#f2a1c8",
+        accentForeground: "#291e36",
+        destructive: "#f19ab0",
+        success: "#8fdbbb",
+        warning: "#f1bd76",
+        ring: "#f4a3d0",
+        charts: ["#b9a7ff", "#f19ac8", "#8bd3ca", "#efb46c", "#a6bbed"],
+      }),
+      "--sakuga-ink": "#dbcdf0",
+      "--sakuga-cel": "#64538a",
+      "--sakuga-impact": "#ff82bd",
+    },
+  },
 ];
 
 export const STYLE_IDS = DESIGN_STYLES.map((s) => s.id);
@@ -714,7 +778,7 @@ const SCOPED_FONT = `\n  font-family: var(--style-font-sans, var(--font-geist-sa
  * removed so the stock tokens (and color presets) apply untouched.
  */
 export function designStylesStylesheet(): string {
-  return DESIGN_STYLES.map((s) => {
+  const tokens = DESIGN_STYLES.map((s) => {
     const sel = `[data-style="${s.id}"]`;
     if (s.id === "default") {
       return [
@@ -727,6 +791,7 @@ export function designStylesStylesheet(): string {
       block(`:root.dark${sel}, .dark ${sel}, ${sel}.dark`, s.dark),
     ].join("\n");
   }).join("\n\n");
+  return `${tokens}\n\n${sakugaThemeStylesheet("site")}`;
 }
 
 /**
@@ -747,7 +812,8 @@ export function styleExportCss(id: DesignStyleId): string {
   const theme = `@theme {\n${["", ...SHADOW_KEYS.map((k) => `-${k}`)]
     .map((k) => `  --shadow${k}: var(--style-shadow${k});`)
     .join("\n")}\n}\n\n@theme inline {\n  --font-sans: var(--style-font-sans);\n  --font-display: var(--style-font-display);\n  --font-mono: var(--style-font-mono);\n}`;
-  return `/* karaUI style: ${s.name}${fontNote} */\n${root}\n\n${dark}\n\n${theme}\n`;
+  const effects = id === "sakuga" ? `\n${sakugaThemeStylesheet("installed")}\n` : "";
+  return `/* karaUI style: ${s.name}${fontNote} */\n${root}\n\n${dark}\n\n${theme}\n${effects}`;
 }
 
 const FONT_LABELS: Record<string, string> = {
@@ -791,6 +857,7 @@ export type StyleRegistryItem = {
   description: string;
   author: string;
   cssVars: { theme: Vars; light: Vars; dark: Vars };
+  css?: ThemeCssRules;
 };
 
 const stripDashes = (vars: Vars): Vars =>
@@ -826,5 +893,6 @@ export function styleRegistryItem(style: DesignStyle): StyleRegistryItem {
     description: `${style.description} ${style.traits.join(" · ")}${fontNoteFor(style)}.`,
     author: "kara <ztzyrant@gmail.com>",
     cssVars: { theme, light: stripDashes(style.light), dark: stripDashes(style.dark) },
+    ...(style.id === "sakuga" ? { css: sakugaThemeRules("installed") } : {}),
   };
 }

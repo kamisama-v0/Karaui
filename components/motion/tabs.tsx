@@ -210,6 +210,7 @@ export function TabsTrigger({
       <button
         type="button"
         role="tab"
+        data-karaui-fx="tab"
         id={tabId}
         data-value={value}
         aria-selected={active}
@@ -256,6 +257,7 @@ export function TabsTrigger({
       <button
         type="button"
         role="tab"
+        data-karaui-fx="tab"
         id={tabId}
         data-value={value}
         aria-selected={active}

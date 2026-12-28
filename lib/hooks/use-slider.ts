@@ -149,6 +149,7 @@ export function useSlider({
     commit,
     /** Pointer handlers for the track element — drag anywhere on it. */
     trackProps: {
+      "data-karaui-slider-track": "",
       ref: trackRef,
       onPointerDown,
       onPointerMove,
@@ -158,6 +159,7 @@ export function useSlider({
     },
     /** ARIA + keyboard props for the focusable slider element. */
     sliderProps: {
+      "data-karaui-slider": "",
       // Callback keeps the handle typed across button/div/motion hosts.
       ref: (node: HTMLElement | null) => {
         sliderEl.current = node;

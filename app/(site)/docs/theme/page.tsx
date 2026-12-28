@@ -3,17 +3,19 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { CodeBlock } from "@/components/app/docs/code-block";
 import { StyleGallery } from "@/components/app/docs/style-gallery";
+import { SakugaStyleExample } from "@/components/app/docs/sakuga-style-example";
 import { THEME_CSS } from "@/lib/theme-css";
+import { DESIGN_STYLES } from "@/lib/styles";
 
 export const metadata: Metadata = {
   title: "Theme and design styles",
   description:
-    "Give karaUI components their colors: run shadcn init or paste theme.css, then pick one of 10 design styles (neobrutalism, swiss, retro…) in light and dark.",
+    `Give karaUI components their colors: run shadcn init or paste theme.css, then pick one of ${DESIGN_STYLES.length} design styles in light and dark.`,
   alternates: { canonical: "/docs/theme" },
   openGraph: {
     title: "Theme and design styles · karaUI",
     description:
-      "Wire up the color tokens karaUI reads, then switch between 10 design styles that change palette, radii, shadows and fonts.",
+      `Wire up the color tokens karaUI reads, then switch between ${DESIGN_STYLES.length} design styles that change palette, radii, shadows and fonts.`,
     url: "/docs/theme",
     type: "article",
     siteName: "karaUI",
@@ -93,7 +95,7 @@ export default function ThemePage() {
         Design styles
       </h2>
       <p className="mt-2 text-muted-foreground">
-        karaUI ships 10 design styles, the default included. A style swaps
+        karaUI ships {DESIGN_STYLES.length} design styles, the default included. A style swaps
         the palette, corner radius, shadows and fonts together, and each one
         has its own light and dark set. Every card below is drawn in the style
         it names. Try one on this site with{" "}
@@ -101,9 +103,11 @@ export default function ThemePage() {
         palette button in the header and dock), or grab its CSS with Copy CSS and
         paste it into your{" "}
         <code className="rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-xs text-foreground">globals.css</code>{" "}
-        after the theme variables.
+        after the theme variables. Sakuga adds optional ink outlines and short impact
+        accents to existing controls; system reduced-motion settings suppress the extra motion.
       </p>
-      <div className="mt-6">
+      <div className="mt-6 space-y-6">
+        <SakugaStyleExample />
         <StyleGallery />
       </div>
     </div>

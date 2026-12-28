@@ -8,7 +8,8 @@
 
 <p align="center">
   React UI for AI agents, apps and landing pages: agent interface components, app and landing blocks,<br />
-  motion primitives and 10 switchable design styles. Copy the source, own the code.
+  motion primitives and 11 switchable design styles. Copy the source, own the code.
+  Sakuga is an optional original cel-ink theme for the same React components.
 </p>
 
 <p align="center">

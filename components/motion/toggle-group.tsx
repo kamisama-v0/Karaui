@@ -128,6 +128,7 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle
       ref={ref}
       type="button"
       aria-pressed={on}
+      data-karaui-fx="toggle"
       data-state={on ? "on" : "off"}
       disabled={disabled}
       whileTap={reduce || disabled ? undefined : { scale: 0.9 }}
@@ -366,6 +367,7 @@ export const ToggleGroupItem = forwardRef<HTMLButtonElement, ToggleGroupItemProp
       <motion.button
         ref={ref}
         type="button"
+        data-karaui-fx="toggle"
         data-toggle-group-item=""
         data-value={value}
         data-state={on ? "on" : "off"}

@@ -233,6 +233,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
 
         <div
           ref={fieldRef}
+          data-karaui-fx="field"
           data-state={hasError ? "error" : focused ? "focused" : "idle"}
           className={cn(
             "relative overflow-hidden rounded-2xl border transition-colors duration-200",
