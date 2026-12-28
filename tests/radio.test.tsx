@@ -103,4 +103,59 @@ describe("RadioGroup keyboard", () => {
     expect(team.getAttribute("aria-checked")).toBe("true");
     expect(tabStops(radios)).toEqual([team]);
   });
+
+  test("keeps a tab stop when items are wrapped in a caller component", () => {
+    function Option({
+      value,
+      label,
+      disabled,
+    }: {
+      value: string;
+      label: string;
+      disabled?: boolean;
+    }) {
+      return <RadioGroupItem value={value} label={label} disabled={disabled} />;
+    }
+
+    const { getAllByRole } = render(
+      <RadioGroup defaultValue="pro">
+        <Option value="starter" label="Starter" />
+        <Option value="pro" label="Pro" />
+        <Option value="team" label="Team" />
+        <Option value="legacy" label="Legacy" disabled />
+      </RadioGroup>,
+    );
+    const radios = getAllByRole("radio") as HTMLButtonElement[];
+    const pro = radios[1];
+    const team = radios[2];
+    if (!pro || !team) throw new Error("Expected wrapped plan radios");
+
+    expect(tabStops(radios)).toEqual([pro]);
+    expect(radios[0]?.tabIndex).toBe(-1);
+    expect(radios[2]?.tabIndex).toBe(-1);
+    expect(radios[3]?.tabIndex).toBe(-1);
+
+    pro.focus();
+    fireEvent.keyDown(pro, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(team);
+    expect(team.getAttribute("aria-checked")).toBe("true");
+    expect(tabStops(radios)).toEqual([team]);
+  });
+
+  test("wrapped items still expose the first enabled radio when none is checked", () => {
+    function Option({ value, label }: { value: string; label: string }) {
+      return <RadioGroupItem value={value} label={label} />;
+    }
+
+    const { getAllByRole } = render(
+      <RadioGroup>
+        <Option value="starter" label="Starter" />
+        <Option value="pro" label="Pro" />
+      </RadioGroup>,
+    );
+    const radios = getAllByRole("radio");
+
+    expect(tabStops(radios)).toEqual([radios[0]]);
+    expect(radios[1]?.tabIndex).toBe(-1);
+  });
 });

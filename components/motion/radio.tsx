@@ -2,14 +2,13 @@
 
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
-  Children,
   createContext,
-  isValidElement,
   type KeyboardEvent,
   type ReactNode,
   useCallback,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,23 +23,6 @@ type RadioCtx = {
   layoutId: string;
   tabStop: string;
 };
-
-type RadioItemMeta = { value: string; disabled: boolean };
-
-function collectRadioItems(children: ReactNode): RadioItemMeta[] {
-  const items: RadioItemMeta[] = [];
-  Children.forEach(children, (child) => {
-    if (!isValidElement(child)) return;
-    if (child.type === RadioGroupItem) {
-      const props = child.props as RadioGroupItemProps;
-      items.push({ value: props.value, disabled: Boolean(props.disabled) });
-      return;
-    }
-    const nested = (child.props as { children?: ReactNode } | undefined)?.children;
-    if (nested != null) items.push(...collectRadioItems(nested));
-  });
-  return items;
-}
 
 function enabledRadios(root: HTMLElement | null) {
   if (!root) return [];
@@ -89,11 +71,18 @@ export function RadioGroup({
     },
     [controlled, onValueChange],
   );
-  const items = collectRadioItems(children);
-  const enabled = items.filter((item) => !item.disabled);
-  // Roving tab stop: the checked radio, or the first enabled one when none is.
-  const tabStop =
-    enabled.find((item) => item.value === current)?.value ?? enabled[0]?.value ?? "";
+  // Measure the rendered radios so wrapped items still get a tab stop.
+  // The checked enabled radio wins; otherwise the first enabled one does.
+  const [tabStop, setTabStop] = useState(current);
+  useLayoutEffect(() => {
+    const enabled = enabledRadios(groupRef.current);
+    const next =
+      enabled.find((radio) => radio.getAttribute("aria-checked") === "true")
+        ?.dataset.value ??
+      enabled[0]?.dataset.value ??
+      "";
+    setTabStop((prev) => (prev === next ? prev : next));
+  });
   const contextValue = useMemo(
     () => ({ value: current, setValue, layoutId, tabStop }),
     [current, layoutId, setValue, tabStop],
@@ -180,7 +169,7 @@ export function RadioGroupItem({
         role="radio"
         aria-checked={selected}
         disabled={disabled}
-        tabIndex={disabled ? -1 : tabStop === value ? 0 : -1}
+        tabIndex={disabled ? -1 : selected || tabStop === value ? 0 : -1}
         data-value={value}
         onClick={() => !disabled && setValue(value)}
         whileTap={reduce || disabled ? undefined : { scale: 0.92 }}
