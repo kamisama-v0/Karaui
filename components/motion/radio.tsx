@@ -74,7 +74,7 @@ export function RadioGroup({
   // Measure the rendered radios so wrapped items still get a tab stop.
   // The checked enabled radio wins; otherwise the first enabled one does.
   const [tabStop, setTabStop] = useState(current);
-  useLayoutEffect(() => {
+  const syncTabStop = useCallback(() => {
     const enabled = enabledRadios(groupRef.current);
     const next =
       enabled.find((radio) => radio.getAttribute("aria-checked") === "true")
@@ -82,7 +82,23 @@ export function RadioGroup({
       enabled[0]?.dataset.value ??
       "";
     setTabStop((prev) => (prev === next ? prev : next));
+  }, []);
+  useLayoutEffect(() => {
+    syncTabStop();
   });
+  // A child can swap radios without re-rendering this group.
+  useLayoutEffect(() => {
+    const root = groupRef.current;
+    if (!root) return;
+    const observer = new MutationObserver(syncTabStop);
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-checked", "disabled", "data-value"],
+    });
+    return () => observer.disconnect();
+  }, [syncTabStop]);
   const contextValue = useMemo(
     () => ({ value: current, setValue, layoutId, tabStop }),
     [current, layoutId, setValue, tabStop],

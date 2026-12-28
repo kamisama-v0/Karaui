@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { RadioGroup, RadioGroupItem } from "@/components/motion/radio";
 
 afterEach(cleanup);
@@ -157,5 +158,37 @@ describe("RadioGroup keyboard", () => {
 
     expect(tabStops(radios)).toEqual([radios[0]]);
     expect(radios[1]?.tabIndex).toBe(-1);
+  });
+
+  test("keeps one tab stop when a child swaps radios without re-rendering the group", async () => {
+    function SwappableRadios() {
+      const [value, setValue] = useState("alpha");
+      return (
+        <>
+          <RadioGroupItem value={value} label={value} />
+          <button type="button" onClick={() => setValue("beta")}>
+            Swap radio
+          </button>
+        </>
+      );
+    }
+
+    const { getByRole, getAllByRole } = render(
+      <RadioGroup>
+        <SwappableRadios />
+      </RadioGroup>,
+    );
+
+    expect(tabStops(getAllByRole("radio"))).toEqual([
+      getByRole("radio", { name: "alpha" }),
+    ]);
+
+    fireEvent.click(getByRole("button", { name: "Swap radio" }));
+
+    await waitFor(() => {
+      const radios = getAllByRole("radio");
+      expect(radios).toHaveLength(1);
+      expect(tabStops(radios)).toEqual([getByRole("radio", { name: "beta" })]);
+    });
   });
 });
