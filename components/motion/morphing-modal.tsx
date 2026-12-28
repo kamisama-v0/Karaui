@@ -5,9 +5,43 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
 import { cn } from "@/lib/utils";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[contenteditable='true']",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+function getFocusable(root: HTMLElement | null) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.tabIndex >= 0 && !el.closest("[inert]"),
+  );
+}
+
+function getCurrentFocusable(panel: HTMLElement | null, viewId: string | null) {
+  if (!panel) return [];
+  if (viewId) {
+    const view = panel.querySelector<HTMLElement>(
+      `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
+    );
+    if (view) return getFocusable(view);
+  }
+  return getFocusable(panel);
+}
+
+function focusPanel(panel: HTMLElement | null, viewId: string | null) {
+  if (!panel) return;
+  const focusable = getCurrentFocusable(panel, viewId);
+  (focusable[0] ?? panel).focus({ preventScroll: true });
+}
 
 export interface MorphingModalProps {
   /** Which view is currently shown. `null` closes the modal. */
@@ -30,15 +64,88 @@ export function MorphingModal({
   const reduce = useReducedMotion();
   const enterY = reduce ? 0 : placement === "bottom" ? 40 : 20;
   const enterScale = reduce ? 1 : 0.97;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const viewIdRef = useRef(viewId);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    viewIdRef.current = viewId;
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const returnTo =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const frame = requestAnimationFrame(() => {
+      focusPanel(panelRef.current, viewIdRef.current);
+    });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      const focusable = getCurrentFocusable(panel, viewIdRef.current);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const outside = !panel?.contains(active);
+      if (event.shiftKey && (active === first || active === panel || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    const onFocusOut = (event: FocusEvent) => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && panel.contains(next)) return;
+      requestAnimationFrame(() => {
+        const current = panelRef.current;
+        if (!current || current.contains(document.activeElement)) return;
+        focusPanel(current, viewIdRef.current);
+      });
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusout", onFocusOut);
     return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusout", onFocusOut);
       document.body.style.overflow = prev;
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || viewId === null) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const current = panel.querySelector<HTMLElement>(
+        `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
+      );
+      if (current?.contains(document.activeElement)) return;
+      focusPanel(panel, viewId);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, viewId]);
 
   return (
     <div
@@ -52,6 +159,7 @@ export function MorphingModal({
       <motion.button
         type="button"
         aria-label="Close modal"
+        tabIndex={-1}
         initial={false}
         animate={{ opacity: open ? 1 : 0 }}
         transition={{ duration: 0.2, ease: EASE_OUT }}
@@ -72,6 +180,11 @@ export function MorphingModal({
           {open ? (
             <motion.div
               key="panel"
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Modal"
+              tabIndex={-1}
               layout
               initial={{ opacity: 0, y: enterY, scale: enterScale }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -91,6 +204,7 @@ export function MorphingModal({
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.div
                     key={viewId}
+                    data-morphing-modal-view={viewId ?? undefined}
                     initial={
                       reduce
                         ? { opacity: 0 }
