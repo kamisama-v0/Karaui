@@ -15,7 +15,6 @@ import {
   motion,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useTransform,
 } from "motion/react";
 import Link from "next/link";
@@ -26,6 +25,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -48,6 +48,7 @@ import {
   MIN_FRAME_WIDTH,
   MAX_MANUAL_FRAME_HEIGHT,
   PRESET_WIDTHS,
+  planFrameHeightTransition,
   presetFor,
   presetTarget,
   resolveFrameHeight,
@@ -69,6 +70,15 @@ function subscribeNarrow(onChange: () => void) {
 }
 const readNarrow = () => window.matchMedia(NARROW_QUERY).matches;
 const serverNarrow = () => false;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReducedMotion(onChange: () => void) {
+  const mql = window.matchMedia(REDUCED_MOTION_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+const readReducedMotion = () => window.matchMedia(REDUCED_MOTION_QUERY).matches;
+const serverReducedMotion = () => false;
+const AUTO_HEIGHT_TRANSITION = { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const };
 
 /** Width of the drag handle column (w-4). */
 const HANDLE_WIDTH = 16;
@@ -133,7 +143,7 @@ export function BlockViewerClient({
   codeAnchor,
   className,
 }: BlockViewerClientProps) {
-  const reduce = useReducedMotion();
+  const reduce = useSyncExternalStore(subscribeReducedMotion, readReducedMotion, serverReducedMotion);
   const narrow = useSyncExternalStore(subscribeNarrow, readNarrow, serverNarrow);
   const hasCode = Boolean(files?.length);
   const frameId = useId();
@@ -144,7 +154,9 @@ export function BlockViewerClient({
   const [available, setAvailable] = useState<number | null>(null);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
+  const [overlayFloor, setOverlayFloor] = useState(0);
   const [requestedHeight, setRequestedHeight] = useState<number | null>(null);
+  const [gridReveal, setGridReveal] = useState<{ from: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [heightDragging, setHeightDragging] = useState(false);
   const [readout, setReadout] = useState<"width" | "height" | null>(null);
@@ -153,6 +165,8 @@ export function BlockViewerClient({
   const rootRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
+  const heightHandleRef = useRef<HTMLDivElement>(null);
+  const measuredHeight = useRef(false);
   const requestedRef = useRef<number | null>(null);
   const availableRef = useRef<number | null>(null);
   const readoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -164,6 +178,8 @@ export function BlockViewerClient({
 
   const width = useMotionValue(0);
   const widthLabel = useTransform(width, (v) => `${Math.round(v)}px`);
+  const height = useMotionValue(FRAME_BOUNDS[kind].initial);
+  const heightLabel = useTransform(height, (v) => `${Math.round(v)}px`);
   // The handle's aria-valuenow follows the live width without re-rendering
   // the viewer on every drag frame.
   useMotionValueEvent(width, "change", (v) => {
@@ -183,6 +199,8 @@ export function BlockViewerClient({
       // Hidden (Code view): keep the last measurement.
       if (row.clientWidth === 0) return;
       const next = Math.max(0, row.clientWidth - (narrow ? 0 : HANDLE_WIDTH) - FRAME_BORDER);
+      // Changing only the row height must not interrupt a running width preset.
+      if (next === availableRef.current) return;
       availableRef.current = next;
       setAvailable(next);
       width.stop();
@@ -262,6 +280,7 @@ export function BlockViewerClient({
     event.currentTarget.focus();
     capturePointer(event.currentTarget, event.pointerId);
     width.stop();
+    setGridReveal(null);
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -314,15 +333,53 @@ export function BlockViewerClient({
 
   const bounds = FRAME_BOUNDS[kind];
   const minimumHeight = Math.max(bounds.min, clampFrameHeight(overlayHeight, kind));
+  useMotionValueEvent(height, "change", (v) => {
+    const live = Math.round(v);
+    heightHandleRef.current?.setAttribute("aria-valuenow", String(live));
+    heightHandleRef.current?.setAttribute("aria-valuemin", String(Math.min(minimumHeight, live)));
+  });
   const frameHeight = resolveFrameHeight(contentHeight, overlayHeight, requestedHeight, kind);
 
-  const reportHeight = useCallback((height: number, requiredOverlayHeight: number) => {
+  // Keep the animated number separate from the intrinsic size report. This is
+  // a real viewport resize, not a scale transform on rendered controls.
+  const heightReady = contentHeight !== null;
+  useLayoutEffect(() => {
+    const instant = reduce || dragging || heightDragging || view !== "preview" || !measuredHeight.current || !heightReady;
+    measuredHeight.current = heightReady;
+    const current = height.get();
+    const { from, to, animate: glide } = planFrameHeightTransition(
+      current, frameHeight, clampFrameHeight(overlayFloor, kind), instant,
+    );
+    // A menu may need most of the new viewport immediately. Reveal only the
+    // decorative dot grid over that instant expansion, behind live content.
+    if (!instant && from - current >= 48) setGridReveal({ from: Math.round(current) });
+    else if (instant || to < current) setGridReveal(null);
+    height.stop();
+    height.set(from);
+    if (glide) animate(height, to, AUTO_HEIGHT_TRANSITION);
+    else height.set(to);
+    return () => height.stop();
+  }, [height, frameHeight, overlayFloor, kind, reduce, dragging, heightDragging, view, heightReady]);
+
+  // A runtime reduced-motion preference should also finish an ongoing preset.
+  useEffect(() => {
+    if (!reduce || availableRef.current === null || drag.current) return;
+    width.stop();
+    width.set(clampFrameWidth(requestedRef.current ?? availableRef.current, availableRef.current));
+  }, [reduce, width]);
+
+  const reportHeight = useCallback((height: number, requiredOverlayHeight: number, requiredFloor: number) => {
     setContentHeight(height);
     setOverlayHeight(requiredOverlayHeight);
+    setOverlayFloor(requiredFloor);
   }, []);
 
   const resizeHeight = (next: number) => {
-    setRequestedHeight(Math.max(minimumHeight, clampManualFrameHeight(next, kind)));
+    const target = Math.max(minimumHeight, clampManualFrameHeight(next, kind));
+    height.stop();
+    height.set(target);
+    setGridReveal(null);
+    setRequestedHeight(target);
   };
 
   const onHeightPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -330,7 +387,14 @@ export function BlockViewerClient({
     event.preventDefault();
     event.currentTarget.focus();
     capturePointer(event.currentTarget, event.pointerId);
-    heightDrag.current = { pointerId: event.pointerId, startY: event.clientY, startHeight: frameHeight };
+    // Pick up the live height, not an animation destination.
+    const current = Math.round(height.get());
+    if (Math.abs(current - frameHeight) >= 1) resizeHeight(current);
+    else {
+      height.stop();
+      setGridReveal(null);
+    }
+    heightDrag.current = { pointerId: event.pointerId, startY: event.clientY, startHeight: height.get() };
     setHeightDragging(true);
   };
 
@@ -351,8 +415,8 @@ export function BlockViewerClient({
     const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
     let next: number | null;
     switch (event.key) {
-      case "ArrowUp": next = frameHeight - step; break;
-      case "ArrowDown": next = frameHeight + step; break;
+      case "ArrowUp": next = height.get() - step; break;
+      case "ArrowDown": next = height.get() + step; break;
       case "Home": next = minimumHeight; break;
       case "End": next = MAX_MANUAL_FRAME_HEIGHT; break;
       default: return;
@@ -435,7 +499,7 @@ export function BlockViewerClient({
                   type="button"
                   className={TOOL_BUTTON}
                   aria-label={`Refresh ${name} preview`}
-                  onClick={() => { setOverlayHeight(0); setContentHeight(null); setReloadKey((key) => key + 1); }}
+                  onClick={() => { setOverlayHeight(0); setOverlayFloor(0); setGridReveal(null); setContentHeight(null); setReloadKey((key) => key + 1); }}
                 >
                   <RotateCw aria-hidden="true" />
                 </button>
@@ -458,19 +522,20 @@ export function BlockViewerClient({
                 key={reloadKey}
                 src={src}
                 title={`${name} preview`}
-                height={frameHeight}
+                height={height}
+                gridReveal={gridReveal}
                 onContentHeight={reportHeight}
                 passive={dragging || heightDragging}
               />
             ) : (
-              <div aria-hidden="true" className="preview-stage" style={{ height: frameHeight }} />
+              <motion.div aria-hidden="true" className="preview-stage" style={{ height }} />
             )}
             {dragging || heightDragging || readout ? (
               <motion.span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 font-mono text-[11px] text-background tabular-nums shadow-sm"
               >
-                {heightDragging || readout === "height" ? `${frameHeight}px` : widthLabel}
+                {heightDragging || readout === "height" ? heightLabel : widthLabel}
               </motion.span>
             ) : null}
           </motion.div>
@@ -512,14 +577,15 @@ export function BlockViewerClient({
         </div>
         {/* Height is independently adjustable, including on touch devices. */}
         <motion.div
+          ref={heightHandleRef}
           role="separator"
           tabIndex={0}
           aria-orientation="horizontal"
           aria-controls={frameId}
           aria-label={`Resize ${name} preview height`}
-          aria-valuemin={minimumHeight}
+          aria-valuemin={Math.min(minimumHeight, Math.round(height.get()))}
           aria-valuemax={MAX_MANUAL_FRAME_HEIGHT}
-          aria-valuenow={frameHeight}
+          aria-valuenow={Math.round(height.get())}
           onPointerDown={onHeightPointerDown}
           onPointerMove={onHeightPointerMove}
           onPointerUp={endHeightDrag}

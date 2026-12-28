@@ -389,6 +389,11 @@
     body:has(main[data-preview-page]) {
         background: transparent;
     }
+
+    /* A background-only sweep uncovers the dot pattern during urgent menu fit. */
+    [data-preview-grid-reveal] {
+        background-color: color-mix(in oklab, var(--muted) 35%, var(--background));
+    }
 }
 
 /* Block viewer stage: a quiet dot grid in theme tokens, behind every framed

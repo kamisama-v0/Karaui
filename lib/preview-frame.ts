@@ -37,10 +37,20 @@ export const VIEWER_MAX_WIDTH = {
 
 export const MSG_HEIGHT = "karaui-preview:height";
 export const MSG_READY = "karaui-preview:ready";
+export const MSG_GRID_REVEAL = "karaui-preview:grid-reveal";
 export const MSG_PREFS = "karaui-preview:prefs";
 
-export type HeightMessage = { type: typeof MSG_HEIGHT; height: number; overlayHeight?: number };
+export type HeightMessage = {
+  type: typeof MSG_HEIGHT;
+  height: number;
+  /** Generous target height for open anchored panels. */
+  overlayHeight?: number;
+  /** Minimum safe panel room, before animating remaining target headroom. */
+  overlayFloor?: number;
+};
 export type ReadyMessage = { type: typeof MSG_READY };
+/** Decorative background reveal after an urgent, non-animated viewport fit. */
+export type GridRevealMessage = { type: typeof MSG_GRID_REVEAL; from: number | null };
 export type PrefsMessage = {
   type: typeof MSG_PREFS;
   /** next-themes setting ("light" | "dark" | "system"), not the resolved one. */
@@ -92,6 +102,14 @@ export function anchoredOverlayHeight(contentHeight: number, triggerTop: number,
   return Math.ceil(contentHeight + 2 * Math.max(0, panelHeight + padding - room));
 }
 
+/** A real iframe viewport cannot reveal content outside its own boundaries.
+ * Reserve the minimum panel room first, then animate the remaining distance.
+ * Never animate direct manipulation or reduced-motion changes. */
+export function planFrameHeightTransition(current: number, target: number, floor: number, instant: boolean) {
+  const from = instant ? target : Math.max(current, Math.min(floor, target));
+  return { from, to: target, animate: !instant && Math.abs(target - from) >= 1 };
+}
+
 /** Clamp a requested frame width to the row: at least MIN_FRAME_WIDTH, at most `available`. */
 export function clampFrameWidth(width: number, available: number) {
   const min = Math.min(MIN_FRAME_WIDTH, available);
@@ -125,8 +143,19 @@ export function isHeightMessage(data: unknown): data is HeightMessage {
     (data.overlayHeight === undefined ||
       (typeof data.overlayHeight === "number" &&
         Number.isFinite(data.overlayHeight) &&
-        data.overlayHeight >= 0))
+        data.overlayHeight >= 0)) &&
+    (data.overlayFloor === undefined ||
+      (typeof data.overlayFloor === "number" &&
+        Number.isFinite(data.overlayFloor) &&
+        data.overlayFloor >= 0 &&
+        typeof data.overlayHeight === "number" &&
+        data.overlayFloor <= data.overlayHeight))
   );
+}
+
+export function isGridRevealMessage(data: unknown): data is GridRevealMessage {
+  return isRecord(data) && data.type === MSG_GRID_REVEAL &&
+    (data.from === null || (typeof data.from === "number" && Number.isFinite(data.from) && data.from >= 0 && data.from <= MAX_MANUAL_FRAME_HEIGHT));
 }
 
 export function isReadyMessage(data: unknown): data is ReadyMessage {

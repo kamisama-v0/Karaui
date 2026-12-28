@@ -6,15 +6,18 @@ import {
   clampFrameWidth,
   clampManualFrameHeight,
   FRAME_BOUNDS,
+  isGridRevealMessage,
   isHeightMessage,
   isPrefsMessage,
   isReadyMessage,
   MIN_FRAME_WIDTH,
   MAX_MANUAL_FRAME_HEIGHT,
+  MSG_GRID_REVEAL,
   MSG_HEIGHT,
   MSG_PREFS,
   MSG_READY,
   PRESET_WIDTHS,
+  planFrameHeightTransition,
   presetFor,
   presetTarget,
   previewPath,
@@ -29,12 +32,23 @@ describe("preview frame protocol", () => {
     expect(isHeightMessage({ type: MSG_HEIGHT, height: 420 })).toBe(true);
     expect(isHeightMessage({ type: MSG_HEIGHT, height: Number.NaN })).toBe(false);
     expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: 620 })).toBe(true);
+    expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: 620, overlayFloor: 590 })).toBe(true);
+    expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayFloor: 580 })).toBe(false);
+    expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: 620, overlayFloor: 621 })).toBe(false);
+    expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: 620, overlayFloor: -1 })).toBe(false);
+    expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: 620, overlayFloor: NaN })).toBe(false);
     expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: -100 })).toBe(false);
     expect(isHeightMessage({ type: MSG_HEIGHT, height: 240, overlayHeight: Number.POSITIVE_INFINITY })).toBe(false);
     expect(isHeightMessage({ type: MSG_HEIGHT, height: "420" })).toBe(false);
     expect(isHeightMessage({ type: MSG_PREFS, height: 420 })).toBe(false);
     expect(isHeightMessage(null)).toBe(false);
     expect(isReadyMessage({ type: MSG_READY })).toBe(true);
+    expect(isGridRevealMessage({ type: MSG_GRID_REVEAL, from: 240 })).toBe(true);
+    expect(isGridRevealMessage({ type: MSG_GRID_REVEAL, from: null })).toBe(true);
+    expect(isGridRevealMessage({ type: MSG_GRID_REVEAL, from: -1 })).toBe(false);
+    expect(isGridRevealMessage({ type: MSG_GRID_REVEAL, from: 1601 })).toBe(false);
+    expect(isGridRevealMessage({ type: MSG_GRID_REVEAL, from: "1px" })).toBe(false);
+    expect(isGridRevealMessage({ type: MSG_GRID_REVEAL, from: Infinity })).toBe(false);
     expect(isPrefsMessage({ type: MSG_PREFS, theme: "dark", style: null, accent: "blue" })).toBe(true);
     expect(isPrefsMessage({ type: MSG_PREFS, theme: 1, style: null, accent: null })).toBe(false);
     expect(isPrefsMessage({ type: MSG_PREFS })).toBe(false);
@@ -68,6 +82,16 @@ describe("preview frame protocol", () => {
     // Already-contained overlays don't inflate the frame.
     expect(centeredOverlayHeight(300, 60, 160)).toBe(300);
     expect(anchoredOverlayHeight(600, 276, 324, 150)).toBe(600);
+  });
+
+  test("animates auto-fit from a safe live viewport and snaps manual/reduced motion", () => {
+    expect(planFrameHeightTransition(240, 620, 590, false)).toEqual({ from: 590, to: 620, animate: true });
+    expect(planFrameHeightTransition(620, 240, 240, false)).toEqual({ from: 620, to: 240, animate: true });
+    expect(planFrameHeightTransition(320, 620, 240, false)).toEqual({ from: 320, to: 620, animate: true });
+    expect(planFrameHeightTransition(400, 240, 240, false)).toEqual({ from: 400, to: 240, animate: true });
+    expect(planFrameHeightTransition(240, 620, 590, true)).toEqual({ from: 620, to: 620, animate: false });
+    expect(planFrameHeightTransition(620, 240, 240, true)).toEqual({ from: 240, to: 240, animate: false });
+    expect(planFrameHeightTransition(620, 620, 590, false)).toEqual({ from: 620, to: 620, animate: false });
   });
 
   test("clamps the frame width to the row", () => {
