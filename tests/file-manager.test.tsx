@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { FileManager, type FileNode } from "@/components/motion/file-manager";
 
 afterEach(cleanup);
@@ -111,5 +112,40 @@ describe("FileManager root updates", () => {
     expect(view.queryByText("notes.txt")).toBeNull();
     expect(view.getByText("0 items")).toBeTruthy();
     expect(view.queryByText(/selected/)).toBeNull();
+  });
+
+  test("does not update caller path state while FileManager is rendering", async () => {
+    const errors: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+      originalError(...args);
+    };
+
+    function PathOwner({ root }: { root: FileNode }) {
+      const [path, setPath] = useState<string[]>([]);
+      return <FileManager root={root} path={path} onPathChange={setPath} />;
+    }
+
+    try {
+      const view = render(<PathOwner root={NESTED_ROOT} />);
+      fireEvent.doubleClick(view.getByRole("button", { name: /Docs, folder/ }));
+      expect(view.getByText("readme.md")).toBeTruthy();
+
+      view.rerender(<PathOwner root={NOTES_ROOT} />);
+
+      await waitFor(() => {
+        expect(view.getByText("notes.txt")).toBeTruthy();
+        expect(view.queryByText("readme.md")).toBeNull();
+      });
+      expect(
+        errors.some((message) =>
+          message.includes("Cannot update a component") ||
+          message.includes("while rendering a different component"),
+        ),
+      ).toBe(false);
+    } finally {
+      console.error = originalError;
+    }
   });
 });
