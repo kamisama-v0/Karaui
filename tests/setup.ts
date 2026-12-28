@@ -2,6 +2,11 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 GlobalRegistrator.register();
 
+// Happy DOM 21 adds WAAPI, whose cancellation rejects Motion's finished
+// promises. Keep these DOM behavior tests on Motion's existing JS fallback;
+// native animation behavior belongs in real-browser tests.
+Reflect.deleteProperty(Element.prototype, "animate");
+
 (
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
