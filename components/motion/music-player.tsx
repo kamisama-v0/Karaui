@@ -88,6 +88,7 @@ const formatTime = (seconds: number) => {
 
 /** Deterministic shuffle (mulberry32) that keeps `first` at the front. */
 function shuffledOrder(length: number, first: number, seed: number) {
+  if (length === 0) return [];
   let t = seed >>> 0;
   const rand = () => {
     t += 0x6d2b79f5;
@@ -159,6 +160,16 @@ export function MusicPlayer({
   const track = tracks[safeIndex];
   const duration = track?.duration ?? 0;
 
+  // Rebuild during render so a shrinking queue never paints stale indices.
+  // Same-length re-renders keep the existing order, including shuffle.
+  const playbackOrder =
+    order.length === tracks.length
+      ? order
+      : shuffle
+        ? shuffledOrder(tracks.length, safeIndex, tracks.length * 31 + safeIndex)
+        : tracks.map((_, i) => i);
+  if (playbackOrder !== order) setOrder(playbackOrder);
+
   const audioRef = useRef<HTMLAudioElement>(null);
   const time = useMotionValue(0);
   const buffered = useMotionValue(0);
@@ -194,22 +205,22 @@ export function MusicPlayer({
 
   const step = useCallback(
     (direction: 1 | -1, auto = false) => {
-      const pos = order.indexOf(safeIndex);
+      const pos = playbackOrder.indexOf(safeIndex);
       const target = pos + direction;
-      if (target >= order.length) {
+      if (target >= playbackOrder.length) {
         if (auto && repeat === "off") {
           setPlaying(false);
           seek(0);
           return;
         }
-        go(order[0], 1);
+        go(playbackOrder[0], 1);
       } else if (target < 0) {
-        go(order[order.length - 1], -1);
+        go(playbackOrder[playbackOrder.length - 1], -1);
       } else {
-        go(order[target], direction);
+        go(playbackOrder[target], direction);
       }
     },
-    [order, safeIndex, repeat, go, setPlaying, seek],
+    [playbackOrder, safeIndex, repeat, go, setPlaying, seek],
   );
 
   const previous = () => {
@@ -585,7 +596,7 @@ export function MusicPlayer({
               </button>
             </div>
             <ol className="flex-1 overflow-y-auto px-2 pb-3 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin]">
-              {order.map((i, pos) => {
+              {playbackOrder.map((i, pos) => {
                 const t = tracks[i];
                 const current = i === safeIndex;
                 return (

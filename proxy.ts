@@ -1,5 +1,13 @@
 import { type NextFetchEvent, type NextRequest, NextResponse } from "next/server";
 
+import { allShadcnTargets } from "@/lib/registry-server";
+import { DESIGN_STYLES, styleRegistrySlug } from "@/lib/styles";
+
+const installPaths = new Set([
+  ...allShadcnTargets().map(({ slug }) => `/r/${slug}.json`),
+  ...DESIGN_STYLES.map(({ id }) => `/r/${styleRegistrySlug(id)}.json`),
+]);
+
 /**
  * Registry installs happen via the shadcn CLI fetching `/r/{slug}.json`. That
  * request is headless (no browser, no gtag), and the route is force-static so
@@ -16,14 +24,7 @@ export function proxy(req: NextRequest, event: NextFetchEvent) {
   const pass = NextResponse.next();
 
   const { pathname } = req.nextUrl;
-  // Only the shadcn item endpoints (`/r/<slug>.json`) are real installs.
-  // Skip the catalog and the raw-source / non-json sub-paths.
-  if (
-    !GA_ID ||
-    !GA_SECRET ||
-    !pathname.endsWith(".json") ||
-    pathname === "/r/registry.json"
-  ) {
+  if (!GA_ID || !GA_SECRET || req.method !== "GET" || !installPaths.has(pathname)) {
     return pass;
   }
 

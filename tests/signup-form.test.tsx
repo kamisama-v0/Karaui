@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { useState } from "react";
 import {
   SignUpForm,
   passwordStrength,
@@ -166,6 +167,87 @@ describe("SignUpForm submission", () => {
     expect(getByRole("button", { name: /try again/i })).toBeDefined();
   });
 
+  test("clears success on an uncontrolled form when a field changes", async () => {
+    const { container, getByLabelText, getByRole } = render(
+      <SignUpForm onSubmit={async () => {}} />,
+    );
+    const form = container.querySelector("form");
+    if (!form) throw new Error("form did not render");
+
+    fill(getByLabelText, VALID);
+    fireEvent.click(getByRole("checkbox"));
+
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+
+    expect(getByRole("button", { name: /account created/i })).toBeDefined();
+
+    fireEvent.change(getByLabelText("Name"), {
+      target: { value: "Grace Hopper" },
+    });
+
+    expect(getByRole("button", { name: /create account/i })).toBeDefined();
+  });
+
+  test("shows success after a controlled submit", async () => {
+    const { container, getByRole } = render(
+      <ControlledSignUpForm onSubmit={async () => {}} />,
+    );
+    const form = container.querySelector("form");
+    if (!form) throw new Error("form did not render");
+
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+
+    expect(getByRole("button", { name: /account created/i })).toBeDefined();
+  });
+
+  test("keeps success when a controlled form re-renders with an equal values object", async () => {
+    const onValuesChange = mock((_values: SignUpValues) => {});
+    const { container, getByRole } = render(
+      <ControlledSignUpForm
+        onSubmit={async () => {}}
+        onValuesChange={onValuesChange}
+      />,
+    );
+    const form = container.querySelector("form");
+    if (!form) throw new Error("form did not render");
+
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+
+    expect(getByRole("button", { name: /account created/i })).toBeDefined();
+    onValuesChange.mockClear();
+
+    fireEvent.click(getByRole("button", { name: /clone values/i }));
+
+    expect(getByRole("button", { name: /account created/i })).toBeDefined();
+    expect(onValuesChange).not.toHaveBeenCalled();
+  });
+
+  test("clears success on a controlled form when the name changes", async () => {
+    const { container, getByLabelText, getByRole } = render(
+      <ControlledSignUpForm onSubmit={async () => {}} />,
+    );
+    const form = container.querySelector("form");
+    if (!form) throw new Error("form did not render");
+
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+
+    expect(getByRole("button", { name: /account created/i })).toBeDefined();
+
+    fireEvent.change(getByLabelText("Name"), {
+      target: { value: "Grace Hopper" },
+    });
+
+    expect(getByRole("button", { name: /create account/i })).toBeDefined();
+  });
+
   test("honours a caller-supplied validate function", async () => {
     const onSubmit = mock(() => {});
     const { container, queryByText } = render(
@@ -187,6 +269,32 @@ describe("SignUpForm submission", () => {
     expect(queryByText("Enter your name.")).toBeNull();
   });
 });
+
+function ControlledSignUpForm({
+  onSubmit,
+  onValuesChange,
+}: {
+  onSubmit?: (values: SignUpValues) => void | Promise<void>;
+  onValuesChange?: (values: SignUpValues) => void;
+}) {
+  const [values, setValues] = useState<SignUpValues>(VALID);
+
+  return (
+    <>
+      <button type="button" onClick={() => setValues({ ...values })}>
+        Clone values
+      </button>
+      <SignUpForm
+        values={values}
+        onValuesChange={(next) => {
+          onValuesChange?.(next);
+          setValues(next);
+        }}
+        onSubmit={onSubmit}
+      />
+    </>
+  );
+}
 
 describe("passwordStrength", () => {
   test("scores anything under the minimum as zero", () => {

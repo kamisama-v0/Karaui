@@ -26,8 +26,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
-.env*.local
+# Keep local and deployment secrets out of Git. Only the published template is safe.
+.env*
+!/.env.example
 
 # vercel
 .vercel
@@ -43,4 +44,3 @@ next-env.d.ts
 
 # editor / local agent config
 .claude/
-.env

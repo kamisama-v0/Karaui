@@ -89,9 +89,34 @@ function QuestionOptions({
   onSingleSelect?: () => void;
 }) {
   const custom = answer.custom ?? "";
+  const optionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = optionsRef.current;
+    if (!root || !onSingleSelect) return;
+
+    const confirmRadio = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== " " && event.key !== "Enter") {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const radio = target.closest('[role="radio"]');
+      if (radio instanceof HTMLButtonElement && !radio.disabled) {
+        onSingleSelect();
+      }
+    };
+
+    root.addEventListener("click", confirmRadio);
+    root.addEventListener("keydown", confirmRadio);
+    return () => {
+      root.removeEventListener("click", confirmRadio);
+      root.removeEventListener("keydown", confirmRadio);
+    };
+  }, [onSingleSelect]);
 
   return (
-    <div className="mt-3">
+    <div ref={optionsRef} className="mt-3">
       {question.options?.length ? (
         question.multiple ? (
           <div className="grid gap-0.5">
@@ -118,7 +143,6 @@ function QuestionOptions({
             value={answer.selected[0] ?? ""}
             onValueChange={(value) => {
               onChange({ selected: [value], custom: "" });
-              onSingleSelect?.();
             }}
             className="gap-0.5"
           >

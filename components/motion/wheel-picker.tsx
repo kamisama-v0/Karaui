@@ -158,7 +158,11 @@ export function WheelPicker({
 
   const emit = useCallback(
     (i: number) => {
-      const v = optionValue(options[clamp(i, 0, last)]);
+      // Empty lists make `last` -1, so clamp lands on index 0 and the option
+      // is missing. Skip rather than reading `.value` or reporting a hole.
+      const option = options.at(clamp(i, 0, last));
+      if (option === undefined) return;
+      const v = optionValue(option);
       if (v === emitted.current) return;
       emitted.current = v;
       // Reduced motion has no drum/glide path to tick from — it's an

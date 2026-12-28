@@ -18,6 +18,23 @@ import { cn } from "@/lib/utils";
 // backdrop fade so the surface and scrim move as one.
 const DRAWER = { duration: 0.5, ease: EASE_DRAWER } as const;
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[contenteditable='true']",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+function getFocusable(root: HTMLElement | null) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.tabIndex >= 0 && !el.closest("[inert]") && el.getClientRects().length > 0,
+  );
+}
+
 export interface BottomSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -101,6 +118,51 @@ export function BottomSheet({
     };
   }, [open, onOpenChange]);
 
+  // Move focus into the sheet, trap Tab, and restore the opener. Same
+  // Tab-handler trap as Dialog: no focusout yank, so portaled children keep
+  // their own focus.
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const returnTo =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const frame = requestAnimationFrame(() => {
+      const panel = sheetRef.current;
+      if (!panel) return;
+      const target = getFocusable(panel)[0] ?? panel;
+      target.focus({ preventScroll: true });
+    });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const panel = sheetRef.current;
+      const focusable = getFocusable(panel);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const outside = !panel?.contains(active);
+      if (event.shiftKey && (active === first || active === panel || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKeyDown);
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+    };
+  }, [open, mounted]);
+
   const onDragEnd = (_: unknown, info: PanInfo) => {
     const velocity = info.velocity.y;
     const offset = info.offset.y;
@@ -153,6 +215,7 @@ export function BottomSheet({
             exit={{ opacity: 0 }}
             transition={DRAWER}
             onClick={() => onOpenChange(false)}
+            tabIndex={-1}
             // A dim scrim with a light blur. backdrop-blur is GPU-expensive and
             // re-rasterizes every frame the sheet drags over it; a small radius
             // plus more opacity keeps the glass look without the jank.
@@ -177,7 +240,7 @@ export function BottomSheet({
             }}
             style={heightStyle}
             className={cn(
-              "pointer-events-auto absolute bottom-0 left-0 right-0 mx-auto flex max-w-2xl flex-col overflow-hidden rounded-t-3xl will-change-transform",
+              "pointer-events-auto absolute bottom-0 left-0 right-0 mx-auto flex max-w-2xl flex-col overflow-hidden rounded-t-3xl will-change-transform outline-none",
               "border border-border bg-background shadow-xl",
               className,
             )}
@@ -186,6 +249,7 @@ export function BottomSheet({
             aria-labelledby={title ? titleId : undefined}
             aria-describedby={description ? descriptionId : undefined}
             aria-label={title ? undefined : "Bottom sheet"}
+            tabIndex={-1}
           >
             <div className="flex flex-col items-center px-4 pb-2 pt-3">
               {/* Drag only the pill so the title and description stay selectable. */}
