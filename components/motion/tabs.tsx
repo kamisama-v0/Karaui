@@ -5,9 +5,11 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
   useState,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { EASE_OUT } from "@/lib/ease";
@@ -21,7 +23,46 @@ type Ctx = {
   setValue: (v: string) => void;
   layoutId: string;
   variant: Variant;
+  baseId: string;
+  panels: ReadonlySet<string>;
+  setPanelMounted: (value: string, mounted: boolean) => void;
 };
+
+function tabDomId(baseId: string, value: string) {
+  return `${baseId}-tab-${value}`;
+}
+
+function panelDomId(baseId: string, value: string) {
+  return `${baseId}-panel-${value}`;
+}
+
+function moveTabFocus(
+  list: HTMLElement,
+  setValue: (v: string) => void,
+  event: KeyboardEvent<HTMLDivElement>,
+) {
+  if (
+    event.key !== "ArrowLeft" &&
+    event.key !== "ArrowRight" &&
+    event.key !== "Home" &&
+    event.key !== "End"
+  ) {
+    return;
+  }
+  const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
+  const index = tabs.indexOf(document.activeElement as HTMLElement);
+  if (index < 0 || tabs.length === 0) return;
+  event.preventDefault();
+  let next = index;
+  if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else next = tabs.length - 1;
+  const tab = tabs[next];
+  const nextValue = tab.getAttribute("data-value");
+  if (nextValue) setValue(nextValue);
+  tab.focus();
+}
 
 const TabsCtx = createContext<Ctx | null>(null);
 
@@ -56,6 +97,7 @@ export function Tabs({
   className?: string;
 }) {
   const [internal, setInternal] = useState(defaultValue ?? "");
+  const [panels, setPanels] = useState(() => new Set<string>());
   const layoutId = useId();
   const reduce = useReducedMotion();
   const controlled = value !== undefined;
@@ -67,9 +109,27 @@ export function Tabs({
     },
     [controlled, onValueChange],
   );
+  const setPanelMounted = useCallback((panelValue: string, mounted: boolean) => {
+    setPanels((prev) => {
+      const has = prev.has(panelValue);
+      if (mounted === has) return prev;
+      const next = new Set(prev);
+      if (mounted) next.add(panelValue);
+      else next.delete(panelValue);
+      return next;
+    });
+  }, []);
   const contextValue = useMemo(
-    () => ({ value: current, setValue, layoutId, variant }),
-    [current, layoutId, setValue, variant],
+    () => ({
+      value: current,
+      setValue,
+      layoutId,
+      variant,
+      baseId: layoutId,
+      panels,
+      setPanelMounted,
+    }),
+    [current, layoutId, panels, setPanelMounted, setValue, variant],
   );
   return (
     <MotionConfig transition={reduce ? { duration: 0 } : transition}>
@@ -93,9 +153,13 @@ const listClasses: Record<Variant, string> = {
 };
 
 export function TabsList({ children, className }: { children: ReactNode; className?: string }) {
-  const { variant } = useTabs();
+  const { variant, setValue } = useTabs();
   return (
-    <div role="tablist" className={cn(listClasses[variant], className)}>
+    <div
+      role="tablist"
+      className={cn(listClasses[variant], className)}
+      onKeyDown={(event) => moveTabFocus(event.currentTarget, setValue, event)}
+    >
       {children}
     </div>
   );
@@ -112,15 +176,21 @@ export function TabsTrigger({
   className?: string;
   indicatorClassName?: string;
 }) {
-  const { value: current, setValue, layoutId, variant } = useTabs();
+  const { value: current, setValue, layoutId, variant, baseId, panels } = useTabs();
   const active = current === value;
+  const tabId = tabDomId(baseId, value);
+  const panelId = panels.has(value) ? panelDomId(baseId, value) : undefined;
 
   if (variant === "underline") {
     return (
       <button
         type="button"
         role="tab"
+        id={tabId}
+        data-value={value}
         aria-selected={active}
+        aria-controls={panelId}
+        tabIndex={active ? 0 : -1}
         onClick={() => setValue(value)}
         className={cn(
           "relative isolate px-3 pb-2.5 pt-1 -mb-px text-sm font-medium transition-colors min-h-[44px] inline-flex items-center",
@@ -162,7 +232,11 @@ export function TabsTrigger({
       <button
         type="button"
         role="tab"
+        id={tabId}
+        data-value={value}
         aria-selected={active}
+        aria-controls={panelId}
+        tabIndex={active ? 0 : -1}
         onClick={() => setValue(value)}
         className={cn(
           "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none",
@@ -182,15 +256,27 @@ export function TabsTrigger({
 }
 
 export function TabsContent({ value, children, className }: { value: string; children: ReactNode; className?: string }) {
-  const { value: current } = useTabs();
+  const { value: current, baseId, setPanelMounted } = useTabs();
   const reduce = useReducedMotion();
   const active = current === value;
+  const tabId = tabDomId(baseId, value);
+  const panelId = panelDomId(baseId, value);
+  useEffect(() => {
+    setPanelMounted(value, true);
+    return () => setPanelMounted(value, false);
+  }, [setPanelMounted, value]);
   // Inactive panels stay mounted but hidden, so their content (e.g. source
   // code) is present in the server-rendered HTML for crawlers and assistive
   // tech, instead of being dropped from the DOM.
   if (!active) {
     return (
-      <div hidden className={className}>
+      <div
+        hidden
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={tabId}
+        className={className}
+      >
         {children}
       </div>
     );
@@ -198,6 +284,9 @@ export function TabsContent({ value, children, className }: { value: string; chi
   return (
     <motion.div
       key={value}
+      role="tabpanel"
+      id={panelId}
+      aria-labelledby={tabId}
       initial={{ opacity: 0, y: reduce ? 0 : 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE_OUT }}
