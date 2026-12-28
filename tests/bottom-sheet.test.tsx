@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { BottomSheet } from "@/components/motion/bottom-sheet";
 
@@ -74,4 +74,56 @@ describe("BottomSheet", () => {
     expect(handle?.className).toContain("[-webkit-touch-callout:none]");
     expect(title.closest(".touch-none")).toBeNull();
   });
+
+  test("moves focus into the sheet, traps Tab, and restores the trigger", async () => {
+    const { getByRole } = render(<FocusSheet />);
+    const trigger = getByRole("button", { name: "Open bottom sheet" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = getByRole("dialog", { name: "Quick actions" });
+    const share = getByRole("button", { name: "Share" });
+    const archive = getByRole("button", { name: "Archive" });
+
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+    expect(document.activeElement).toBe(share);
+
+    archive.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(share);
+    expect(document.activeElement).not.toBe(trigger);
+
+    share.focus();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(archive);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
 });
+
+function FocusSheet() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open bottom sheet
+      </button>
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Quick actions"
+        description="Drag the handle to dismiss."
+      >
+        <button type="button">Share</button>
+        <button type="button">Archive</button>
+      </BottomSheet>
+    </>
+  );
+}
