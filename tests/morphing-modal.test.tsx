@@ -2,6 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { MorphingModal } from "@/components/motion/morphing-modal";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/motion/popover";
 
 afterEach(cleanup);
 
@@ -79,6 +84,10 @@ describe("MorphingModal", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(trigger);
     });
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    expect(document.activeElement).toBe(trigger);
   });
 
   test("keeps Tab focus inside the open dialog", async () => {
@@ -113,6 +122,57 @@ describe("MorphingModal", () => {
     await waitFor(() => {
       expect(getByRole("heading", { name: "Private Key" })).toBeTruthy();
       expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+  });
+
+  test("lets a portaled popover keep focus and handle Escape", async () => {
+    function ModalWithPopover() {
+      const [view, setView] = useState<string | null>("wallet");
+      return (
+        <MorphingModal viewId={view} onClose={() => setView(null)}>
+          <h2>Wallet</h2>
+          <Popover>
+            <PopoverTrigger>
+              <button type="button">Open actions</button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <button type="button">Portaled action</button>
+            </PopoverContent>
+          </Popover>
+        </MorphingModal>
+      );
+    }
+
+    const { getByRole, queryByRole } = render(<ModalWithPopover />);
+    const dialog = await waitFor(() => getByRole("dialog", { name: "Modal" }));
+    const trigger = getByRole("button", { name: "Open actions" });
+
+    await waitFor(() => {
+      expect(document.querySelector("[data-popover-portal]")).toBeTruthy();
+    });
+
+    fireEvent.click(trigger);
+    const action = await waitFor(() =>
+      getByRole("button", { name: "Portaled action" }),
+    );
+    action.focus();
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+
+    expect(document.activeElement).toBe(action);
+    expect(dialog.contains(action)).toBe(false);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    });
+    expect(getByRole("dialog", { name: "Modal" })).toBeTruthy();
+    expect(getByRole("heading", { name: "Wallet" })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(queryByRole("dialog", { name: "Modal" })).toBeNull();
     });
   });
 });
