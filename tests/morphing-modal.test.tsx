@@ -8,7 +8,12 @@ import {
   PopoverTrigger,
 } from "@/components/motion/popover";
 
-afterEach(cleanup);
+const originalGetClientRects = HTMLElement.prototype.getClientRects;
+
+afterEach(() => {
+  HTMLElement.prototype.getClientRects = originalGetClientRects;
+  cleanup();
+});
 
 function TestModal() {
   const [view, setView] = useState<string | null>(null);
@@ -121,8 +126,19 @@ describe("MorphingModal", () => {
 
     await waitFor(() => {
       expect(getByRole("heading", { name: "Private Key" })).toBeTruthy();
-      expect(dialog.contains(document.activeElement)).toBe(true);
     });
+    const nextView = dialog.querySelector(
+      '[data-morphing-modal-view="private-key"]',
+    );
+    expect(nextView).toBeTruthy();
+    await waitFor(() => {
+      expect(nextView?.contains(document.activeElement)).toBe(true);
+    });
+    expect(
+      dialog
+        .querySelector('[data-morphing-modal-view="options"]')
+        ?.contains(document.activeElement) ?? false,
+    ).toBe(false);
   });
 
   test("lets a portaled child hold focus", async () => {
@@ -144,7 +160,7 @@ describe("MorphingModal", () => {
     }
 
     const { getByRole } = render(<ModalWithPopover />);
-    const dialog = await waitFor(() => getByRole("dialog", { name: "Modal" }));
+    const dialog = await waitFor(() => getByRole("dialog", { name: "Wallet" }));
     const trigger = getByRole("button", { name: "Open actions" });
 
     await waitFor(() => {
@@ -225,6 +241,86 @@ describe("MorphingModal", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
       expect(queryByText("Options")).toBeNull();
+    });
+  });
+
+  test("skips hidden controls when moving focus and trapping Tab", async () => {
+    function ModalWithHiddenControls() {
+      const [view, setView] = useState<string | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setView("options")}>
+            Open wallet options
+          </button>
+          <MorphingModal viewId={view} onClose={() => setView(null)}>
+            <h2>Options</h2>
+            <button type="button" data-hidden-control="">
+              Hidden first
+            </button>
+            <button type="button">Visible first</button>
+            <button type="button">Visible last</button>
+            <button type="button" data-hidden-control="">
+              Hidden last
+            </button>
+          </MorphingModal>
+        </>
+      );
+    }
+
+    HTMLElement.prototype.getClientRects = function getClientRects() {
+      if (this.hasAttribute("data-hidden-control")) {
+        return [] as unknown as DOMRectList;
+      }
+      return originalGetClientRects.call(this);
+    };
+
+    const { getByRole } = render(<ModalWithHiddenControls />);
+    fireEvent.click(getByRole("button", { name: "Open wallet options" }));
+    await waitFor(() => getByRole("dialog"));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        getByRole("button", { name: "Visible first" }),
+      );
+    });
+
+    const last = getByRole("button", { name: "Visible last" });
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(
+      getByRole("button", { name: "Visible first" }),
+    );
+    expect(document.activeElement).not.toBe(
+      getByRole("button", { name: "Hidden last" }),
+    );
+  });
+
+  test("names the dialog from ariaLabel, then a title, then Modal", async () => {
+    const { getByRole, rerender } = render(
+      <MorphingModal viewId="named" onClose={() => {}} ariaLabel="Wallet options">
+        <h2>Options</h2>
+        <button type="button">Close</button>
+      </MorphingModal>,
+    );
+    expect(getByRole("dialog", { name: "Wallet options" })).toBeTruthy();
+
+    rerender(
+      <MorphingModal viewId="named" onClose={() => {}}>
+        <h2>Options</h2>
+        <button type="button">Close</button>
+      </MorphingModal>,
+    );
+    await waitFor(() => {
+      expect(getByRole("dialog", { name: "Options" })).toBeTruthy();
+    });
+
+    rerender(
+      <MorphingModal viewId="named" onClose={() => {}}>
+        <button type="button">Close</button>
+      </MorphingModal>,
+    );
+    await waitFor(() => {
+      expect(getByRole("dialog", { name: "Modal" })).toBeTruthy();
     });
   });
 });

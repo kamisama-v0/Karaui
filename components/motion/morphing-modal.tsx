@@ -5,7 +5,14 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import { type ReactNode, useEffect, useRef } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +29,10 @@ const FOCUSABLE_SELECTOR = [
 function getFocusable(root: HTMLElement | null) {
   if (!root) return [];
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.tabIndex >= 0 && !el.closest("[inert]"),
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.closest("[inert]") &&
+      el.getClientRects().length > 0,
   );
 }
 
@@ -50,6 +60,8 @@ export interface MorphingModalProps {
   children: ReactNode;
   /** "bottom" anchors to the viewport bottom (mobile-like). "center" centers vertically. */
   placement?: "bottom" | "center";
+  /** Accessible name. Overrides a heading in the content. */
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -58,6 +70,7 @@ export function MorphingModal({
   onClose,
   children,
   placement = "bottom",
+  ariaLabel,
   className,
 }: MorphingModalProps) {
   const open = viewId !== null;
@@ -65,6 +78,8 @@ export function MorphingModal({
   const enterY = reduce ? 0 : placement === "bottom" ? 40 : 20;
   const enterScale = reduce ? 1 : 0.97;
   const panelRef = useRef<HTMLDivElement>(null);
+  const generatedTitleId = useId();
+  const [labelledBy, setLabelledBy] = useState<string>();
   const viewIdRef = useRef(viewId);
   const onCloseRef = useRef(onClose);
   const openRef = useRef(open);
@@ -124,6 +139,39 @@ export function MorphingModal({
     };
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (!open || ariaLabel) {
+      setLabelledBy(undefined);
+      return;
+    }
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const syncTitle = () => {
+      const view = viewId
+        ? panel.querySelector<HTMLElement>(
+            `[data-morphing-modal-view="${CSS.escape(viewId)}"]`,
+          )
+        : panel;
+      const heading = view?.querySelector("h1, h2, h3, h4, h5, h6");
+      if (!heading) {
+        setLabelledBy(undefined);
+        return;
+      }
+      if (!heading.id) heading.id = generatedTitleId;
+      setLabelledBy(heading.id);
+    };
+
+    syncTitle();
+    const observer = new MutationObserver(syncTitle);
+    observer.observe(panel, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
+  }, [open, viewId, ariaLabel, generatedTitleId]);
+
   useEffect(() => {
     if (!open || viewId === null) return;
     const frame = requestAnimationFrame(() => {
@@ -175,7 +223,8 @@ export function MorphingModal({
               ref={panelRef}
               role="dialog"
               aria-modal="true"
-              aria-label="Modal"
+              aria-label={ariaLabel ?? (labelledBy ? undefined : "Modal")}
+              aria-labelledby={ariaLabel ? undefined : labelledBy}
               tabIndex={-1}
               layout
               initial={{ opacity: 0, y: enterY, scale: enterScale }}
