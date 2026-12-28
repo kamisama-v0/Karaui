@@ -95,4 +95,21 @@ describe("MusicPlayer track list changes", () => {
     expect(afterPrev).toBeGreaterThanOrEqual(0);
     expect(afterPrev).toBeLessThan(two.length);
   });
+
+  test("open queue survives a shrink without reading a missing track", () => {
+    const five = tracks(5);
+    const two = tracks(2, "n");
+    const { getByRole, getAllByRole, queryByText, rerender } = render(
+      <MusicPlayer tracks={five} defaultQueueOpen />,
+    );
+
+    expect(getByRole("heading", { name: "Up next" })).toBeTruthy();
+    expect(getAllByRole("listitem")).toHaveLength(five.length);
+
+    rerender(<MusicPlayer tracks={two} defaultQueueOpen />);
+
+    expect(getByRole("heading", { name: "Up next" })).toBeTruthy();
+    expect(getAllByRole("listitem")).toHaveLength(two.length);
+    expect(queryByText("Track t4")).toBeNull();
+  });
 });
