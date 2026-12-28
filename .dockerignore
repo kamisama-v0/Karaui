@@ -9,7 +9,7 @@ mcp
 tests
 examples
 *.pem
-.env
-.env*.local
+**/.env*
+!.env.example
 .DS_Store
 npm-debug.log*

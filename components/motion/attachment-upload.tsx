@@ -38,7 +38,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export type AttachmentUploadKind = "file" | "link" | "image" | "audio";
-export type AttachmentRejectReason = "too-large" | "max-files";
+export type AttachmentRejectReason = "too-large" | "max-files" | "invalid-type";
 export type AttachmentUploadStatus =
   | "idle"
   | "uploading"
@@ -75,6 +75,7 @@ export interface AttachmentUploadProps {
   onRetry?: (item: AttachmentUploadItem) => void;
   playingId?: string;
   onAudioToggle?: (item: AttachmentUploadItem) => void;
+  /** File picker and drop filter; always validate uploaded files on your server. */
   accept?: string;
   multiple?: boolean;
   maxFiles?: number;
@@ -146,6 +147,17 @@ function formatDuration(seconds: number | undefined) {
 function formatMaxSize(bytes: number) {
   const megabytes = bytes / (1024 * 1024);
   return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+}
+
+function acceptsFile(file: File, tokens: string[]) {
+  const name = file.name.toLowerCase();
+  const mime = file.type.toLowerCase();
+  return !tokens.length || tokens.some((token) => {
+    if (token === "*/*") return true;
+    if (token.startsWith(".")) return name.endsWith(token);
+    if (token.endsWith("/*")) return mime.startsWith(token.slice(0, -1));
+    return mime === token;
+  });
 }
 
 function inferKind(file: File): AttachmentUploadKind {
@@ -767,7 +779,15 @@ export function AttachmentUpload({
         return;
       }
 
-      const selectedFiles = incomingFiles.slice(
+      const tokens = (accept ?? "").toLowerCase().split(",").map((token) => token.trim()).filter(Boolean);
+      const eligible: File[] = [];
+      const incompatible: File[] = [];
+      for (const file of incomingFiles) {
+        (acceptsFile(file, tokens) ? eligible : incompatible).push(file);
+      }
+      if (incompatible.length) onFilesRejected?.(incompatible, "invalid-type");
+
+      const selectedFiles = eligible.slice(
         0,
         multiple ? availableSlots : Math.min(1, availableSlots),
       );
@@ -779,8 +799,8 @@ export function AttachmentUpload({
       );
 
       if (oversized.length > 0) onFilesRejected?.(oversized, "too-large");
-      if (incomingFiles.length > selectedFiles.length) {
-        onFilesRejected?.(incomingFiles.slice(selectedFiles.length), "max-files");
+      if (eligible.length > selectedFiles.length) {
+        onFilesRejected?.(eligible.slice(selectedFiles.length), "max-files");
       }
 
       const added = accepted.map((file, index) => {
@@ -828,6 +848,7 @@ export function AttachmentUpload({
       onFilesAdded?.(added, accepted);
     },
     [
+      accept,
       disabled,
       items,
       maxFileSize,

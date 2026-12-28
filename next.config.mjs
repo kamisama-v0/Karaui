@@ -84,6 +84,21 @@ const LEGACY_COMPONENT_REDIRECTS = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        // No plugin content or external base URLs. Keep same-origin previews,
+        // Next's inline bootstrap, and the site's analytics integrations intact.
+        { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        ...(process.env.NODE_ENV === "production"
+          ? [{ key: "Strict-Transport-Security", value: "max-age=86400" }]
+          : []),
+      ],
+    }];
+  },
   // Self-hosted on the VPS: the Docker image runs `.next/standalone/server.js`.
   output: "standalone",
   images: {
