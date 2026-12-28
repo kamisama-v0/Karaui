@@ -9,6 +9,7 @@ import {
 } from "motion/react";
 import {
   createContext,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -39,6 +40,28 @@ const ITEM_VARIANTS: Variants = {
 };
 
 type Placement = "bottom" | "top";
+type FocusIntent = "selected-or-first" | "selected-or-last";
+
+function enabledOptions(root: HTMLElement | null) {
+  if (!root) return [];
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)'),
+  );
+}
+
+function focusOption(options: HTMLButtonElement[], intent: FocusIntent) {
+  if (options.length === 0) return;
+  const selected = options.findIndex(
+    (option) => option.getAttribute("aria-selected") === "true",
+  );
+  const index =
+    selected >= 0
+      ? selected
+      : intent === "selected-or-last"
+        ? options.length - 1
+        : 0;
+  options[index]?.focus({ preventScroll: true });
+}
 
 interface SelectContextValue {
   value: string | undefined;
@@ -54,6 +77,8 @@ interface SelectContextValue {
   disabled: boolean;
   placement: Placement;
   setPlacement: (p: Placement) => void;
+  openFromKeyboard: (intent: FocusIntent) => void;
+  moveOptionFocus: (direction: 1 | -1) => void;
 }
 
 const SelectContext = createContext<SelectContextValue | null>(null);
@@ -101,6 +126,8 @@ export function Select({
   const reduce = useReducedMotion() ?? false;
   const baseId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<FocusIntent | null>(null);
+  const triggerId = `${baseId}-trigger`;
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const [internal, setInternal] = useState(defaultValue);
   const [labels, setLabels] = useState<Map<string, string>>(new Map());
@@ -119,13 +146,18 @@ export function Select({
     [onOpenChange, openControlled],
   );
 
+  const restoreTriggerFocus = useCallback(() => {
+    document.getElementById(triggerId)?.focus({ preventScroll: true });
+  }, [triggerId]);
+
   const select = useCallback(
     (next: string) => {
       if (!controlled) setInternal(next);
       onValueChange?.(next);
       setOpen(false);
+      restoreTriggerFocus();
     },
-    [controlled, onValueChange, setOpen],
+    [controlled, onValueChange, restoreTriggerFocus, setOpen],
   );
 
   const register = useCallback((v: string, label: string) => {
@@ -143,7 +175,15 @@ export function Select({
   // close on outside pointer / escape
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const root = rootRef.current;
+      const active = document.activeElement;
+      const restore =
+        !!root && (root.contains(active) || active === document.body);
+      setOpen(false);
+      if (restore) restoreTriggerFocus();
+    };
     const onPointer = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node))
         setOpen(false);
@@ -154,7 +194,47 @@ export function Select({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPointer);
     };
-  }, [open, setOpen]);
+  }, [open, restoreTriggerFocus, setOpen]);
+
+  useLayoutEffect(() => {
+    if (!open || !pendingFocus.current) return;
+    const intent = pendingFocus.current;
+    pendingFocus.current = null;
+    focusOption(enabledOptions(rootRef.current), intent);
+  }, [open]);
+
+  const openFromKeyboard = useCallback(
+    (intent: FocusIntent) => {
+      if (disabled) return;
+      if (!open) {
+        pendingFocus.current = intent;
+        setOpen(true);
+        return;
+      }
+      focusOption(enabledOptions(rootRef.current), intent);
+    },
+    [disabled, open, setOpen],
+  );
+
+  const moveOptionFocus = useCallback((direction: 1 | -1) => {
+    const options = enabledOptions(rootRef.current);
+    if (options.length === 0) return;
+    const activeIndex = options.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    if (activeIndex < 0) {
+      focusOption(
+        options,
+        direction === 1 ? "selected-or-first" : "selected-or-last",
+      );
+      return;
+    }
+    const next = Math.min(
+      options.length - 1,
+      Math.max(0, activeIndex + direction),
+    );
+    options[next]?.focus({ preventScroll: true });
+  }, []);
 
   const ctx = useMemo<SelectContextValue>(
     () => ({
@@ -166,11 +246,13 @@ export function Select({
       unregister,
       labelFor: (v) => (v === undefined ? undefined : labels.get(v)),
       reduce,
-      triggerId: `${baseId}-trigger`,
+      triggerId,
       listId: `${baseId}-list`,
       disabled,
       placement,
       setPlacement,
+      openFromKeyboard,
+      moveOptionFocus,
     }),
     [
       current,
@@ -181,9 +263,12 @@ export function Select({
       unregister,
       labels,
       reduce,
+      triggerId,
       baseId,
       disabled,
       placement,
+      openFromKeyboard,
+      moveOptionFocus,
     ],
   );
 
@@ -221,6 +306,13 @@ export function SelectTrigger({ className, children }: SelectTriggerProps) {
       aria-expanded={ctx.open}
       aria-controls={ctx.listId}
       onClick={() => ctx.setOpen(!ctx.open)}
+      onKeyDown={(event: ReactKeyboardEvent<HTMLButtonElement>) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        ctx.openFromKeyboard(
+          event.key === "ArrowDown" ? "selected-or-first" : "selected-or-last",
+        );
+      }}
       // Gooey: the edge facing the panel snaps flat (panel attached) then rounds
       // back once the panel pulls away — the two pinch apart.
       initial={false}
@@ -334,6 +426,11 @@ export function SelectContent({ className, children }: SelectContentProps) {
       aria-labelledby={ctx.triggerId}
       aria-hidden={!open}
       inert={!open}
+      onKeyDown={(event: ReactKeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        ctx.moveOptionFocus(event.key === "ArrowDown" ? 1 : -1);
+      }}
       initial={false}
       animate={
         ctx.reduce
@@ -425,6 +522,11 @@ export function SelectItem({
         aria-selected={selected}
         disabled={disabled}
         onClick={() => ctx.select(value)}
+        onKeyDown={(event: ReactKeyboardEvent<HTMLButtonElement>) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          ctx.select(value);
+        }}
         className={cn(
           "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none transition-colors",
           selected
