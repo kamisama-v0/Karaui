@@ -214,10 +214,12 @@ export function CommandPalette({
     return Array.from(map.entries());
   }, [filtered]);
 
+  const orderedResults = grouped.flatMap(([, list]) => list);
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(filtered.length - 1, a + 1));
+      setActive((a) => Math.max(0, Math.min(orderedResults.length - 1, a + 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(0, a - 1));
@@ -228,7 +230,7 @@ export function CommandPalette({
         option instanceof HTMLElement && option.dataset.index != null
           ? Number(option.dataset.index)
           : active;
-      const it = filtered[index];
+      const it = orderedResults[index];
       if (it) {
         it.onSelect();
         setOpen(false);

@@ -120,6 +120,36 @@ describe("CommandPalette focus", () => {
     ).toBe("true");
   });
 
+  for (const focusResult of [false, true]) {
+    test(`runs the rendered command in an interleaved group (${focusResult ? "result focus" : "input focus"})`, async () => {
+      const onA1 = mock(() => {});
+      const onB1 = mock(() => {});
+      const onA2 = mock(() => {});
+      const { getByRole } = render(
+        <CommandPalette
+          open
+          items={[
+            { id: "a1", label: "A1", group: "A", onSelect: onA1 },
+            { id: "b1", label: "B1", group: "B", onSelect: onB1 },
+            { id: "a2", label: "A2", group: "A", onSelect: onA2 },
+          ]}
+        />,
+      );
+      const input = getByRole("combobox");
+      const a2 = getByRole("option", { name: "A2" });
+      await waitFor(() => expect(document.activeElement === input).toBe(true));
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(a2.getAttribute("aria-selected")).toBe("true");
+      expect(input.getAttribute("aria-activedescendant")).toBe(a2.id);
+
+      if (focusResult) a2.focus();
+      fireEvent.keyDown(focusResult ? a2 : input, { key: "Enter" });
+      expect(onA2).toHaveBeenCalledTimes(1);
+      expect(onA1).not.toHaveBeenCalled();
+      expect(onB1).not.toHaveBeenCalled();
+    });
+  }
+
   test("runs the command the user is on when Enter follows Tab", async () => {
     const onHome = mock(() => {});
     const onSettings = mock(() => {});
