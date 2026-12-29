@@ -15,7 +15,7 @@ test("production adds host-only HSTS without restricting preview frames or analy
       Object.assign(process.env, { NODE_ENV: mode });
       if (!nextConfig.headers) throw new Error("security headers missing");
       const [rule] = await nextConfig.headers();
-      const headers = new Headers(rule.headers.map(({ key, value }) => [key, value]));
+      const headers = new Headers(rule.headers.map(({ key, value }): [string, string] => [key, value]));
       expect(rule.source).toBe("/:path*");
       expect(headers.get("Content-Security-Policy")).toBe("object-src 'none'; base-uri 'self'");
       expect(headers.get("X-Content-Type-Options")).toBe("nosniff");

@@ -79,7 +79,7 @@ export async function BlockViewer({
       dependencies={dependencies}
       codeHref={codeHref}
       codeAnchor={codeAnchor}
-      className={cn(VIEWER_MAX_WIDTH[width], className)}
+      className={cn(source ? "w-full max-w-none" : VIEWER_MAX_WIDTH[width], className)}
     />
   );
 }

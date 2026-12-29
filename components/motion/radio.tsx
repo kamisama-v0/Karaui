@@ -183,6 +183,7 @@ export function RadioGroupItem({
         id={id}
         type="button"
         role="radio"
+        data-karaui-fx="choice"
         aria-checked={selected}
         disabled={disabled}
         tabIndex={disabled ? -1 : selected || tabStop === value ? 0 : -1}

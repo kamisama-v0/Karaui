@@ -165,6 +165,7 @@ export function PromptInput({
 
   return (
     <form
+      data-karaui-fx="composer"
       onSubmit={submit}
       className={cn(
         "relative w-full rounded-2xl border border-border/80 bg-background p-2 transition-colors focus-within:border-foreground/25",
@@ -298,6 +299,7 @@ export function PromptInput({
 
         <Button
           type={loading ? "button" : "submit"}
+          data-karaui-fx="action"
           size="icon"
           disabled={loading ? !onStop : !canSubmit}
           aria-label={loading ? "Stop generating" : "Send prompt"}

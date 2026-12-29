@@ -14,6 +14,7 @@ import {
   type AccentColor,
   isAccentColor,
 } from "@/lib/accents";
+import { applySakugaFxText, bindSakugaFxText, SAKUGA_FX_STORAGE_KEY } from "@/lib/sakuga-fx-text";
 
 export type { AccentColor };
 // Future: "hugeicons" | "phosphor" | "tabler"
@@ -22,6 +23,8 @@ export type IconSet = "lucide";
 type Preferences = {
   accent: AccentColor;
   setAccent: (accent: AccentColor) => void;
+  sakugaFxText: string;
+  setSakugaFxText: (text: string) => void;
   iconSet: IconSet;
   setIconSet: (set: IconSet) => void;
   panelOpen: boolean;
@@ -46,12 +49,29 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   // Starts at "default" on both server and client; the real value is read
   // from the attribute the init script already set, after mount.
   const [accent, setAccentState] = useState<AccentColor>("default");
+  const [sakugaFxText, setSakugaFxTextState] = useState("");
   const [iconSet, setIconSet] = useState<IconSet>("lucide");
   const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     const saved = document.documentElement.dataset.accent;
     if (isAccentColor(saved)) setAccentState(saved);
+    // Embedded previews use the validated parent preference message.
+    if (window.parent === window) {
+      let stored: string | null = null;
+      try { stored = localStorage.getItem(SAKUGA_FX_STORAGE_KEY); } catch { /* storage may be blocked */ }
+      setSakugaFxTextState(applySakugaFxText(document.documentElement, stored));
+    }
+    return bindSakugaFxText(document);
+  }, []);
+
+  const setSakugaFxText = useCallback((value: string) => {
+    const text = applySakugaFxText(document.documentElement, value);
+    setSakugaFxTextState(text);
+    try {
+      if (text) localStorage.setItem(SAKUGA_FX_STORAGE_KEY, text);
+      else localStorage.removeItem(SAKUGA_FX_STORAGE_KEY);
+    } catch { /* The current document still has the preference. */ }
   }, []);
 
   const setAccent = useCallback((next: AccentColor) => {
@@ -71,12 +91,14 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     () => ({
       accent,
       setAccent,
+      sakugaFxText,
+      setSakugaFxText,
       iconSet,
       setIconSet,
       panelOpen,
       setPanelOpen,
     }),
-    [accent, setAccent, iconSet, panelOpen],
+    [accent, setAccent, sakugaFxText, setSakugaFxText, iconSet, panelOpen],
   );
 
   return (

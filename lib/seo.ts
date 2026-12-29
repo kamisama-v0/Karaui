@@ -8,6 +8,7 @@ import {
 } from "@/lib/registry";
 import type { BlogPostMeta } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
+import { DESIGN_STYLES } from "@/lib/styles";
 
 export const SITE = SITE_URL;
 export const SITE_NAME = "karaUI";
@@ -20,7 +21,7 @@ export const SITE_TITLE = "AI Agent UI, App Blocks, Animated React Components";
 /** Homepage <title>: brand first, then what the kit covers (≤ 60 chars). */
 export const HOME_TITLE = `karaUI: ${SITE_TITLE}`;
 export const SITE_TAGLINE = "React UI for AI agents, apps and landing pages";
-export const SITE_DESCRIPTION = `Open-source React kit: ${countOf("agents")} AI agent components, ${atLeast(countOf("blocks"))} app and landing blocks, motion primitives and 10 design styles. Install with shadcn.`;
+export const SITE_DESCRIPTION = `Open-source React kit: ${countOf("agents")} AI agent components, ${atLeast(countOf("blocks"))} app and landing blocks, motion primitives and ${DESIGN_STYLES.length} design styles. Install with shadcn.`;
 export const AUTHOR = "kara";
 
 const abs = (path: string) => (path.startsWith("http") ? path : `${SITE}${path}`);

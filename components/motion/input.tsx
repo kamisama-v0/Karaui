@@ -117,6 +117,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
       <div
         ref={fieldRef}
+        data-karaui-fx="field"
         data-state={
           hasError
             ? "error"

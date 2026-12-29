@@ -108,6 +108,7 @@ export function ComboboxContent({
     <motion.div
       ref={context.contentRef}
       data-combobox-content=""
+      data-karaui-preview-overlay=""
       data-side={actualSide}
       aria-hidden={!context.open}
       inert={!context.open}

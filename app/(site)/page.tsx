@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/app/chrome/site-footer";
 import { WorkCta } from "@/components/app/landing/work-cta";
 import { JsonLd } from "@/components/app/analytics/json-ld";
 import { isComponentNew } from "@/lib/component-status";
+import { DESIGN_STYLES } from "@/lib/styles";
 
 type Featured = { category: string; slug: string };
 
@@ -118,7 +119,7 @@ const FAQ: { question: string; answer: ReactNode; text: string }[] = [
   },
   {
     question: "How is karaUI related to beUI?",
-    text: "karaUI began as a fork of beUI by Saurabh Chauhan, which is MIT licensed. Since then it has added app blocks such as the inbox and checkout, new agent components such as the model selector and context meter, 10 design styles and mobile layouts.",
+    text: `karaUI began as a fork of beUI by Saurabh Chauhan, which is MIT licensed. Since then it has added app blocks such as the inbox and checkout, new agent components such as the model selector and context meter, ${DESIGN_STYLES.length} design styles and mobile layouts.`,
     answer: (
       <>
         karaUI began as a fork of{" "}
@@ -132,7 +133,7 @@ const FAQ: { question: string; answer: ReactNode; text: string }[] = [
         </Link>{" "}
         by Saurabh Chauhan, which is MIT licensed. Since then it has added app
         blocks such as the inbox and checkout, new agent components such as the
-        model selector and context meter, 10 design styles and mobile layouts.
+        model selector and context meter, {DESIGN_STYLES.length} design styles and mobile layouts.
         The{" "}
         <Link href="/tribute" className="text-foreground underline underline-offset-4">
           tribute page

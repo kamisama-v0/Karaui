@@ -1,5 +1,7 @@
 "use client";
 
+import { DESIGN_STYLES } from "@/lib/styles";
+
 import { motion } from "motion/react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { EASE_OUT } from "@/lib/ease";
@@ -48,7 +50,7 @@ export function Hero() {
 
       <p className="mx-auto mt-6 max-w-md text-pretty text-base leading-7 text-muted-foreground">
         Chat and agent controls, full app screens and the primitives behind
-        them, installed as source with the shadcn CLI. Pick one of 10 design
+        them, installed as source with the shadcn CLI. Pick one of {DESIGN_STYLES.length} design
         styles; each has light and dark modes.
       </p>
 

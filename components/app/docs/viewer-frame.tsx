@@ -1,14 +1,17 @@
 "use client";
 
+import { motion, type MotionValue } from "motion/react";
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   isHeightMessage,
   isReadyMessage,
+  MSG_GRID_REVEAL,
   MSG_PREFS,
   type PrefsMessage,
 } from "@/lib/preview-frame";
 import { cn } from "@/lib/utils";
+import { normalizeSakugaFxText, SAKUGA_FX_ROOT_ATTR } from "@/lib/sakuga-fx-text";
 
 /**
  * The iframe of a bare /preview page. Pushes the page's theme setting, design
@@ -20,15 +23,17 @@ export function PreviewFrame({
   src,
   title,
   height,
+  gridReveal,
   onContentHeight,
   passive,
   className,
 }: {
   src: string;
   title: string;
-  height: number;
-  onContentHeight: (height: number) => void;
-  /** Ignore pointer input (while the width handle is dragged over it). */
+  height: MotionValue<number>;
+  gridReveal: { from: number } | null;
+  onContentHeight: (height: number, overlayHeight: number, overlayFloor: number) => void;
+  /** Ignore pointer input while either resize handle owns the pointer. */
   passive?: boolean;
   className?: string;
 }) {
@@ -47,9 +52,17 @@ export function PreviewFrame({
       theme: themeRef.current ?? null,
       style: root.getAttribute("data-style"),
       accent: root.getAttribute("data-accent"),
+      fxText: normalizeSakugaFxText(root.getAttribute(SAKUGA_FX_ROOT_ATTR)),
     };
     target.postMessage(message, window.location.origin);
   }, []);
+
+  useLayoutEffect(() => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: MSG_GRID_REVEAL, from: gridReveal?.from ?? null },
+      window.location.origin,
+    );
+  }, [gridReveal]);
 
   // Theme setting changes (light/dark/system) are pushed right away; the
   // observer below catches the class flip as well as style/accent changes.
@@ -62,7 +75,7 @@ export function PreviewFrame({
     const observer = new MutationObserver(postPrefs);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-style", "data-accent"],
+      attributeFilter: ["class", "data-style", "data-accent", SAKUGA_FX_ROOT_ATTR],
     });
     return () => observer.disconnect();
   }, [postPrefs]);
@@ -72,7 +85,10 @@ export function PreviewFrame({
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin) return;
       if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
-      if (isHeightMessage(event.data)) onHeightRef.current(event.data.height);
+      if (isHeightMessage(event.data)) {
+        const overlay = event.data.overlayHeight ?? 0;
+        onHeightRef.current(event.data.height, overlay, event.data.overlayFloor ?? overlay);
+      }
       else if (isReadyMessage(event.data)) postPrefs();
     };
     window.addEventListener("message", onMessage);
@@ -80,7 +96,7 @@ export function PreviewFrame({
   }, [postPrefs]);
 
   return (
-    <iframe
+    <motion.iframe
       ref={iframeRef}
       src={src}
       title={title}

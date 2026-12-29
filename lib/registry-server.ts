@@ -1,3 +1,4 @@
+import { DESIGN_STYLES, styleRegistryItem, type DesignStyle } from "@/lib/styles";
 import { allComponents, findCategory, registry } from "@/lib/registry";
 import { componentDates } from "@/lib/component-dates";
 import { pageUrlFor, withSignature } from "@/lib/signature";
@@ -450,11 +451,23 @@ export async function buildShadcnRegistry(): Promise<ShadcnRegistry> {
   };
 }
 
+/** Theme CSS is deterministic. Sakuga alone also ships its optional
+ * dependency-free safe text/activation helper to the consumer's lib folder. */
+export async function buildPublishedStyleRegistryItem(style: DesignStyle) {
+  const item = styleRegistryItem(style);
+  if (style.id !== "sakuga") return item;
+  const path = "lib/sakuga-fx-text.ts";
+  return {
+    ...item,
+    files: [{ path, type: "registry:lib" as const, content: await readSourceFile(path) }],
+  };
+}
+
 export async function buildIndex() {
   return {
     name: "karaUI",
     description:
-      "React components for AI agent interfaces, app screens and landing pages, animated with Motion, themed by shadcn tokens and 10 design styles.",
+      `React components for AI agent interfaces, app screens and landing pages, animated with Motion, themed by shadcn tokens and ${DESIGN_STYLES.length} design styles.`,
     site: SITE_URL,
     endpoints: {
       llms: `${SITE_URL}/llms.txt`,

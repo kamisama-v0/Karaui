@@ -52,6 +52,7 @@ export function Checkbox({
         id={id}
         type="button"
         role="checkbox"
+        data-karaui-fx="choice"
         aria-checked={indeterminate ? "mixed" : checked}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}

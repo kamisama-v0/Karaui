@@ -22,6 +22,7 @@ export function ComboboxTrigger({ children, className }: ComboboxTriggerProps) {
     <div
       ref={context.triggerRef}
       id={context.triggerId}
+      data-karaui-fx="picker"
       data-state={context.open ? "open" : "closed"}
       onPointerDown={(event) => {
         if (context.disabled || event.target === context.inputRef.current) return;

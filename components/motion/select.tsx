@@ -303,6 +303,7 @@ export function SelectTrigger({ className, children }: SelectTriggerProps) {
       id={ctx.triggerId}
       disabled={ctx.disabled}
       aria-haspopup="listbox"
+      data-karaui-fx="select"
       aria-expanded={ctx.open}
       aria-controls={ctx.listId}
       onClick={() => ctx.setOpen(!ctx.open)}

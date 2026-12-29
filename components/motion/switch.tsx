@@ -52,6 +52,7 @@ export function Switch({
           id={id}
           type="button"
           role="switch"
+          data-karaui-fx="switch"
           aria-checked={checked}
           aria-label={ariaLabel}
           disabled={disabled}
